@@ -272,6 +272,84 @@ export function isCompoundExercise(exercise: Exercise): boolean {
   return mapExerciseToRegions(exercise).secondary.length >= 2;
 }
 
+/** Weight completed sets by RPE intensity (default 1.0 when RPE is not logged). */
+function computeEffectiveSetLoad(sets: WorkoutExercise['sets']): number {
+  let total = 0;
+  for (const s of sets) {
+    if (!s.completed) continue;
+    if (s.rpe == null) {
+      total += 1.0;
+    } else {
+      const clampedRpe = Math.min(10, Math.max(5, s.rpe));
+      total += 0.5 + (clampedRpe - 5) * 0.14;
+    }
+  }
+  return total;
+}
+
+export interface WorkoutRegionImpact {
+  region: MuscleRegion;
+  sessionLoad: number;
+  residualLoad: number;
+  isPrimary: boolean;
+  currentState: RecoveryState;
+  currentReadinessPercent: number;
+}
+
+export function summarizeWorkoutMuscleImpact(
+  workout: Workout,
+  exercises: Exercise[],
+  overallRecovery: Record<MuscleRegion, RegionRecovery>,
+  now = new Date()
+): WorkoutRegionImpact[] {
+  const exMap = new Map(exercises.map((e) => [e.id, e]));
+  const wDate = new Date(workout.startedAt);
+  const nowMs = now.getTime();
+  const withinWindow = wDate.getTime() >= nowMs - 14 * 86400 * 1000;
+  const deltaHours = Math.max(0, (nowMs - wDate.getTime()) / 3600000);
+
+  const acc = new Map<
+    MuscleRegion,
+    { sessionLoad: number; residualLoad: number; isPrimary: boolean }
+  >();
+
+  const addRegion = (region: MuscleRegion, weight: number, effectiveLoad: number, isPrimary: boolean) => {
+    const load = effectiveLoad * weight;
+    const decay = withinWindow ? Math.max(0, 1 - deltaHours / REGION_BASELINE_HOURS[region]) : 0;
+    const prev = acc.get(region) ?? { sessionLoad: 0, residualLoad: 0, isPrimary: false };
+    acc.set(region, {
+      sessionLoad: prev.sessionLoad + load,
+      residualLoad: prev.residualLoad + load * decay,
+      isPrimary: prev.isPrimary || isPrimary,
+    });
+  };
+
+  for (const wEx of workout.exercises) {
+    const ex = exMap.get(wEx.exerciseID);
+    if (!ex) continue;
+    const effectiveLoad = computeEffectiveSetLoad(wEx.sets);
+    if (effectiveLoad === 0) continue;
+
+    const { primary, secondary } = mapExerciseToRegions(ex);
+    if (primary) addRegion(primary, 1.0, effectiveLoad, true);
+    for (const sec of secondary) addRegion(sec, 0.4, effectiveLoad, false);
+  }
+
+  return Array.from(acc.entries())
+    .map(([region, data]) => ({
+      region,
+      sessionLoad: data.sessionLoad,
+      residualLoad: data.residualLoad,
+      isPrimary: data.isPrimary,
+      currentState: overallRecovery[region].state,
+      currentReadinessPercent: overallRecovery[region].readinessPercent,
+    }))
+    .sort((a, b) => {
+      if (a.isPrimary !== b.isPrimary) return a.isPrimary ? -1 : 1;
+      return b.sessionLoad - a.sessionLoad;
+    });
+}
+
 export function calculateRegionRecovery(
   workouts: Workout[],
   exercises: Exercise[],
@@ -292,15 +370,8 @@ export function calculateRegionRecovery(
     for (const wEx of w.exercises) {
       const ex = exMap.get(wEx.exerciseID);
       if (!ex) continue;
-      const completed = wEx.sets.filter((s) => s.completed);
-      if (completed.length === 0) continue;
-
-      // Weight each completed set by RPE intensity (default 1.0 when RPE is not logged)
-      const effectiveLoad = completed.reduce((sum, s) => {
-        if (s.rpe == null) return sum + 1.0;
-        const clampedRpe = Math.min(10, Math.max(5, s.rpe));
-        return sum + (0.5 + (clampedRpe - 5) * 0.14);
-      }, 0);
+      const effectiveLoad = computeEffectiveSetLoad(wEx.sets);
+      if (effectiveLoad === 0) continue;
 
       const { primary, secondary } = mapExerciseToRegions(ex);
 

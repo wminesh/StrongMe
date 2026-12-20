@@ -1,8 +1,14 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { ChevronRight, Copy, Trash2, BookmarkPlus, X, Clock, Dumbbell, Info } from 'lucide-react';
 import type { Exercise, Workout } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { formatDurationClock, formatSetFull, totalVolume } from '../utils/workoutLogic';
+import {
+  calculateRegionRecovery,
+  mapExerciseToRegions,
+  RECOVERY_COLORS,
+  summarizeWorkoutMuscleImpact,
+} from '../utils/bodyMapLogic';
 import { ExerciseDetailModal } from './ExerciseDetailModal';
 
 export const HistoryView: React.FC = () => {
@@ -18,7 +24,15 @@ export const HistoryView: React.FC = () => {
   const [savedToast, setSavedToast] = useState(false);
   const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
 
-  const exMap = new Map(exercises.map((e) => [e.id, e]));
+  const exMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
+  const overallRecovery = useMemo(
+    () => calculateRegionRecovery(workouts, exercises),
+    [workouts, exercises]
+  );
+  const selectedImpacts = useMemo(
+    () => (selected ? summarizeWorkoutMuscleImpact(selected, exercises, overallRecovery) : []),
+    [selected, exercises, overallRecovery]
+  );
 
   return (
     <div className="space-y-4">
@@ -46,11 +60,15 @@ export const HistoryView: React.FC = () => {
               year: 'numeric',
             });
 
+            const impacts = summarizeWorkoutMuscleImpact(w, exercises, overallRecovery);
+            const visibleImpacts = impacts.slice(0, 3);
+            const extraCount = impacts.length - visibleImpacts.length;
+
             return (
               <div
                 key={w.id}
                 onClick={() => setSelected(w)}
-                className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3.5 transition hover:bg-[var(--subtle)]/50"
+                className="flex cursor-pointer items-start justify-between gap-3 px-4 py-3.5 transition hover:bg-[var(--subtle)]/50"
               >
                 <div className="min-w-0">
                   <div className="truncate font-bold text-[var(--text)]">
@@ -60,8 +78,37 @@ export const HistoryView: React.FC = () => {
                     {w.exercises.length} exercises · {completedSets} sets ·{' '}
                     {Math.round(vol).toLocaleString()} {weightUnit}
                   </div>
+                  {visibleImpacts.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                      {visibleImpacts.map((imp) => {
+                        const color = RECOVERY_COLORS[imp.currentState];
+                        return (
+                          <span
+                            key={imp.region}
+                            className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium"
+                            style={{
+                              borderColor: `${color}66`,
+                              backgroundColor: `${color}1a`,
+                              color,
+                            }}
+                          >
+                            <span
+                              className="h-1.5 w-1.5 rounded-full"
+                              style={{ backgroundColor: color }}
+                            />
+                            {imp.region} · {imp.currentReadinessPercent}%
+                          </span>
+                        );
+                      })}
+                      {extraCount > 0 && (
+                        <span className="rounded-full border border-[var(--card-border)] bg-[var(--subtle)] px-2 py-0.5 text-[11px] text-[var(--secondary)]">
+                          +{extraCount} more
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
-                <div className="flex shrink-0 items-center gap-2 text-xs text-[var(--secondary)]">
+                <div className="flex shrink-0 items-center gap-2 pt-0.5 text-xs text-[var(--secondary)]">
                   <span className="tabular-nums">{dateStr}</span>
                   <ChevronRight className="h-4 w-4" />
                 </div>
@@ -133,10 +180,51 @@ export const HistoryView: React.FC = () => {
               </button>
             </div>
 
+            {selectedImpacts.length > 0 && (
+              <div className="mt-4 space-y-2 rounded-2xl border border-[var(--card-border)] bg-[var(--subtle)] p-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-1">
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--secondary)]">
+                    Body Map Impact
+                  </span>
+                  <span className="text-[11px] text-[var(--secondary)]">
+                    Primary 1.0× · Secondary 0.4×
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 gap-1.5 text-xs sm:grid-cols-2">
+                  {selectedImpacts.map((imp) => {
+                    const color = RECOVERY_COLORS[imp.currentState];
+                    const setsLabel = Number(imp.sessionLoad.toFixed(1));
+                    return (
+                      <div
+                        key={imp.region}
+                        className="flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-2.5 py-1.5"
+                      >
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)]">
+                          <span
+                            className="h-2 w-2 rounded-full"
+                            style={{ backgroundColor: color }}
+                          />
+                          {imp.region}
+                        </span>
+                        <span className="tabular-nums text-[var(--secondary)]">
+                          +{setsLabel} sets →{' '}
+                          <strong style={{ color }}>{imp.currentReadinessPercent}%</strong>
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="mt-5 space-y-3">
               {selected.exercises.map((wEx) => {
                 const ex = exMap.get(wEx.exerciseID);
                 const doneSets = wEx.sets.filter((s) => s.completed);
+                const mapped = ex ? mapExerciseToRegions(ex) : { primary: null, secondary: [] };
+                const primaryColor = mapped.primary
+                  ? RECOVERY_COLORS[overallRecovery[mapped.primary].state]
+                  : null;
                 return (
                   <div
                     key={wEx.id}
@@ -155,8 +243,26 @@ export const HistoryView: React.FC = () => {
                         </button>
                       )}
                     </div>
-                    <div className="text-xs text-[var(--secondary)]">
-                      {ex?.muscleGroup} · {ex?.equipment}
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-[var(--secondary)]">
+                      <span>
+                        {ex?.muscleGroup} · {ex?.equipment}
+                      </span>
+                      {mapped.primary && primaryColor && (
+                        <span
+                          className="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                          style={{
+                            backgroundColor: `${primaryColor}22`,
+                            color: primaryColor,
+                          }}
+                        >
+                          Primary: {mapped.primary}
+                        </span>
+                      )}
+                      {mapped.secondary.length > 0 && (
+                        <span className="rounded-full border border-[var(--card-border)] bg-[var(--card)] px-2 py-0.5 text-[11px] text-[var(--secondary)]">
+                          Secondary: {mapped.secondary.join(', ')}
+                        </span>
+                      )}
                     </div>
                     <div className="mt-2 space-y-1">
                       {doneSets.map((s, idx) => (
