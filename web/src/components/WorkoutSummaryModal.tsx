@@ -67,6 +67,13 @@ export const WorkoutSummaryModal: React.FC = () => {
           </div>
         </div>
 
+        {showSavedSummary.warmup && showSavedSummary.warmup.length > 0 && (
+          <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-400">
+            Warm-Up: {showSavedSummary.warmup.filter((w) => w.completed).length} of{' '}
+            {showSavedSummary.warmup.length} drills completed
+          </div>
+        )}
+
         {recaps.length > 0 && (
           <div className="mt-4 space-y-2 text-left">
             {recaps.map((r) => {

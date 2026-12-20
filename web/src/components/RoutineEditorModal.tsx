@@ -1,8 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, Plus, Trash2, ArrowUp, ArrowDown, Minus, Dumbbell, Info } from 'lucide-react';
-import type { Exercise, WorkoutExercise, WorkoutTemplate } from '../types/models';
+import { X, Plus, Trash2, ArrowUp, ArrowDown, Minus, Dumbbell, Info, Flame } from 'lucide-react';
+import type { Exercise, WarmupFocus, WarmupItem, WorkoutExercise, WorkoutTemplate } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { createEmptySet } from '../utils/workoutLogic';
+import { WARMUP_PRESETS, createWarmupItemsFromPreset } from '../data/warmupPresets';
 import { ExerciseLibraryView } from './ExerciseLibraryView';
 import { ExerciseDetailModal } from './ExerciseDetailModal';
 
@@ -20,6 +21,9 @@ export const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
 
   const [name, setName] = useState(initialTemplate?.name ?? '');
   const [notes, setNotes] = useState(initialTemplate?.notes ?? '');
+  const [warmupItems, setWarmupItems] = useState<WarmupItem[]>(
+    () => initialTemplate?.warmup ?? []
+  );
   const [routineExercises, setRoutineExercises] = useState<WorkoutExercise[]>(() =>
     initialTemplate
       ? initialTemplate.exercises.map((ex, idx) => ({
@@ -115,12 +119,14 @@ export const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
         name: name.trim(),
         notes: notes.trim() || null,
         exercises: routineExercises,
+        warmup: warmupItems.length > 0 ? warmupItems : undefined,
       });
     } else {
       createTemplate({
         name: name.trim(),
         notes: notes.trim() || null,
         exercises: routineExercises,
+        warmup: warmupItems.length > 0 ? warmupItems : undefined,
       });
     }
     onClose();
@@ -175,6 +181,39 @@ export const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
               placeholder="Focus, rep targets, or cues..."
               className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3.5 py-2 text-sm text-[var(--text)] placeholder:text-[var(--secondary)] focus:border-[#ff591f] focus:outline-none"
             />
+          </div>
+
+          {/* Optional Warm-Up Preset */}
+          <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold">
+                <Flame className="h-4 w-4 text-amber-400" />
+                <span>Warm-Up ({warmupItems.length > 0 ? `${warmupItems.length} drills` : 'None'})</span>
+              </div>
+              {warmupItems.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => setWarmupItems([])}
+                  className="text-[11px] font-semibold text-[var(--secondary)] hover:text-red-400"
+                >
+                  Clear
+                </button>
+              )}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {WARMUP_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() =>
+                    setWarmupItems(createWarmupItemsFromPreset(preset.focus as WarmupFocus))
+                  }
+                  className="rounded-full bg-[var(--subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--text)] transition hover:bg-amber-500 hover:text-black"
+                >
+                  {preset.focus}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div>

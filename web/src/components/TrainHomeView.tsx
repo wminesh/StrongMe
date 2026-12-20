@@ -14,8 +14,9 @@ import {
   Plus,
   MoreHorizontal,
   Pencil,
+  Flame,
 } from 'lucide-react';
-import type { WorkoutTemplate } from '../types/models';
+import type { WarmupFocus, WorkoutTemplate } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { formatDurationClock } from '../utils/workoutLogic';
 import { calculateRegionRecovery, splitRegions } from '../utils/bodyMapLogic';
@@ -28,6 +29,7 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
     exercises,
     templates,
     startEmptyWorkout,
+    startWarmupWorkout,
     startWorkoutFromTemplate,
     copyWorkoutToNew,
     duplicateTemplate,
@@ -112,6 +114,41 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
           <Play className="h-5 w-5 fill-current" />
           <span>Start Workout</span>
         </button>
+
+        {/* Start Warm-Up Card */}
+        <div className="rounded-2xl border border-amber-500/30 bg-[var(--card)] p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+                <Flame className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="text-sm font-bold">Start Warm-Up</div>
+                <div className="text-xs text-[var(--secondary)]">
+                  5-min guided mobility &amp; activation before lifting
+                </div>
+              </div>
+            </div>
+            <button
+              onClick={() => startWarmupWorkout('General')}
+              className="shrink-0 rounded-full bg-amber-500 px-3.5 py-1.5 text-xs font-extrabold text-black transition hover:brightness-110"
+            >
+              Quick Start
+            </button>
+          </div>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {(['General', 'Push', 'Pull', 'Legs', 'Full body'] as WarmupFocus[]).map((focus) => (
+              <button
+                key={focus}
+                type="button"
+                onClick={() => startWarmupWorkout(focus)}
+                className="rounded-full bg-[var(--subtle)] px-3 py-1 text-[11px] font-semibold text-[var(--text)] transition hover:bg-amber-500 hover:text-black"
+              >
+                {focus}
+              </button>
+            ))}
+          </div>
+        </div>
 
         <button
           onClick={() => setShowBodyMapModal(true)}

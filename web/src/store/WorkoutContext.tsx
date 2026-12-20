@@ -5,11 +5,14 @@ import type {
   Exercise,
   LoggedSet,
   StoreSnapshot,
+  WarmupFocus,
+  WarmupItem,
   WeightUnit,
   Workout,
   WorkoutExercise,
   WorkoutTemplate,
 } from '../types/models';
+import { createWarmupItemsFromPreset, resetWarmupItems } from '../data/warmupPresets';
 import { buildDefaultTemplates, loadDefaultExercises } from '../data/defaultData';
 import { createEmptySet } from '../utils/workoutLogic';
 import { getSupabaseClient } from '../lib/supabase';
@@ -52,12 +55,20 @@ interface WorkoutContextValue {
   setShowSavedSummary: (w: Workout | null) => void;
 
   startEmptyWorkout: (name?: string) => void;
+  startWarmupWorkout: (focus?: WarmupFocus) => void;
   startWorkoutFromTemplate: (template: WorkoutTemplate) => void;
   copyWorkoutToNew: (workout: Workout) => void;
-  startWorkoutWithExercises: (name: string, exercises: WorkoutExercise[]) => void;
+  startWorkoutWithExercises: (name: string, exercises: WorkoutExercise[], warmup?: WarmupItem[]) => void;
   renameActiveWorkout: (name: string) => void;
   finishActiveWorkout: () => void;
   discardActiveWorkout: () => void;
+
+  // Warm-up actions
+  applyWarmupPresetToActiveWorkout: (focus: WarmupFocus) => void;
+  toggleWarmupItemComplete: (itemId: string) => void;
+  addWarmupItemToActiveWorkout: (item: Omit<WarmupItem, 'id' | 'completed'>) => void;
+  removeWarmupItemFromActiveWorkout: (itemId: string) => void;
+  clearWarmupFromActiveWorkout: () => void;
 
   addExerciseToActiveWorkout: (exercise: Exercise) => void;
   removeExerciseFromActiveWorkout: (workoutExerciseId: string) => void;
@@ -69,6 +80,7 @@ interface WorkoutContextValue {
   removeSetFromExercise: (workoutExerciseId: string, setId: string) => void;
   updateSet: (workoutExerciseId: string, setId: string, patch: Partial<LoggedSet>) => void;
   toggleSetComplete: (workoutExerciseId: string, setId: string) => void;
+  toggleSetWarmup: (workoutExerciseId: string, setId: string) => void;
   applyLastSessionToExercise: (workoutExerciseId: string) => void;
 
   // Rest timer
@@ -90,10 +102,11 @@ interface WorkoutContextValue {
     name: string;
     notes?: string | null;
     exercises: WorkoutExercise[];
+    warmup?: WarmupItem[];
   }) => void;
   updateTemplate: (
     templateId: string,
-    patch: { name: string; notes?: string | null; exercises: WorkoutExercise[] }
+    patch: { name: string; notes?: string | null; exercises: WorkoutExercise[]; warmup?: WarmupItem[] }
   ) => void;
   duplicateTemplate: (templateId: string) => void;
   deleteTemplate: (templateId: string) => void;
@@ -402,6 +415,111 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [updateSnapshot]
   );
 
+  const startWarmupWorkout = useCallback(
+    (focus: WarmupFocus = 'General') => {
+      setIsMinimized(false);
+      const warmupItems = createWarmupItemsFromPreset(focus);
+      const workoutName = focus === 'General' ? 'Warm-Up & Workout' : `${focus} Workout`;
+      updateSnapshot((prev) => ({
+        ...prev,
+        activeWorkout: {
+          id: crypto.randomUUID(),
+          name: workoutName,
+          startedAt: new Date().toISOString(),
+          endedAt: null,
+          exercises: [],
+          warmup: warmupItems,
+        },
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const applyWarmupPresetToActiveWorkout = useCallback(
+    (focus: WarmupFocus) => {
+      const warmupItems = createWarmupItemsFromPreset(focus);
+      updateSnapshot((prev) => {
+        if (!prev.activeWorkout) return prev;
+        return {
+          ...prev,
+          activeWorkout: {
+            ...prev.activeWorkout,
+            warmup: warmupItems,
+          },
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const toggleWarmupItemComplete = useCallback(
+    (itemId: string) => {
+      updateSnapshot((prev) => {
+        if (!prev.activeWorkout?.warmup) return prev;
+        return {
+          ...prev,
+          activeWorkout: {
+            ...prev.activeWorkout,
+            warmup: prev.activeWorkout.warmup.map((item) =>
+              item.id === itemId ? { ...item, completed: !item.completed } : item
+            ),
+          },
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const addWarmupItemToActiveWorkout = useCallback(
+    (item: Omit<WarmupItem, 'id' | 'completed'>) => {
+      const newItem: WarmupItem = {
+        ...item,
+        id: crypto.randomUUID(),
+        completed: false,
+      };
+      updateSnapshot((prev) => {
+        if (!prev.activeWorkout) return prev;
+        return {
+          ...prev,
+          activeWorkout: {
+            ...prev.activeWorkout,
+            warmup: [...(prev.activeWorkout.warmup ?? []), newItem],
+          },
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const removeWarmupItemFromActiveWorkout = useCallback(
+    (itemId: string) => {
+      updateSnapshot((prev) => {
+        if (!prev.activeWorkout?.warmup) return prev;
+        return {
+          ...prev,
+          activeWorkout: {
+            ...prev.activeWorkout,
+            warmup: prev.activeWorkout.warmup.filter((item) => item.id !== itemId),
+          },
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const clearWarmupFromActiveWorkout = useCallback(() => {
+    updateSnapshot((prev) => {
+      if (!prev.activeWorkout) return prev;
+      return {
+        ...prev,
+        activeWorkout: {
+          ...prev.activeWorkout,
+          warmup: [],
+        },
+      };
+    });
+  }, [updateSnapshot]);
+
   const startWorkoutFromTemplate = useCallback(
     (template: WorkoutTemplate) => {
       setIsMinimized(false);
@@ -426,6 +544,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
           startedAt: new Date().toISOString(),
           endedAt: null,
           exercises: clonedExercises,
+          warmup: resetWarmupItems(template.warmup),
         },
         templates: prev.templates.map((t) =>
           t.id === template.id ? { ...t, lastUsedAt: new Date().toISOString() } : t
@@ -459,6 +578,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
           startedAt: new Date().toISOString(),
           endedAt: null,
           exercises: clonedExercises,
+          warmup: resetWarmupItems(workout.warmup),
         },
       }));
     },
@@ -466,7 +586,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const startWorkoutWithExercises = useCallback(
-    (name: string, exercises: WorkoutExercise[]) => {
+    (name: string, exercises: WorkoutExercise[], warmup?: WarmupItem[]) => {
       setIsMinimized(false);
       updateSnapshot((prev) => ({
         ...prev,
@@ -476,6 +596,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
           startedAt: new Date().toISOString(),
           endedAt: null,
           exercises,
+          warmup: resetWarmupItems(warmup),
         },
       }));
     },
@@ -761,7 +882,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 sets: wEx.sets.map((s) => {
                   if (s.id !== setId) return s;
                   const nextCompleted = !s.completed;
-                  if (nextCompleted) shouldStartRest = true;
+                  if (nextCompleted && !s.isWarmup) shouldStartRest = true;
                   return { ...s, completed: nextCompleted };
                 }),
               };
@@ -772,6 +893,30 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       if (shouldStartRest) startRestTimer();
     },
     [updateSnapshot, startRestTimer]
+  );
+
+  const toggleSetWarmup = useCallback(
+    (workoutExerciseId: string, setId: string) => {
+      updateSnapshot((prev) => {
+        if (!prev.activeWorkout) return prev;
+        return {
+          ...prev,
+          activeWorkout: {
+            ...prev.activeWorkout,
+            exercises: prev.activeWorkout.exercises.map((wEx) => {
+              if (wEx.id !== workoutExerciseId) return wEx;
+              return {
+                ...wEx,
+                sets: wEx.sets.map((s) =>
+                  s.id === setId ? { ...s, isWarmup: !s.isWarmup } : s
+                ),
+              };
+            }),
+          },
+        };
+      });
+    },
+    [updateSnapshot]
   );
 
   const applyLastSessionToExercise = useCallback(
@@ -897,6 +1042,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
             isUserEdited: false,
           })),
         })),
+        warmup: resetWarmupItems(workout.warmup),
         createdAt: new Date().toISOString(),
       };
       updateSnapshot((prev) => ({
@@ -908,7 +1054,12 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
   );
 
   const createTemplate = useCallback(
-    (data: { name: string; notes?: string | null; exercises: WorkoutExercise[] }) => {
+    (data: {
+      name: string;
+      notes?: string | null;
+      exercises: WorkoutExercise[];
+      warmup?: WarmupItem[];
+    }) => {
       const tpl: WorkoutTemplate = {
         id: crypto.randomUUID(),
         name: data.name.trim() || 'New Routine',
@@ -920,6 +1071,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
           orderIndex: idx,
           plannedSets: ex.sets.length,
         })),
+        warmup: resetWarmupItems(data.warmup),
         createdAt: new Date().toISOString(),
       };
       updateSnapshot((prev) => ({
@@ -933,7 +1085,12 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const updateTemplate = useCallback(
     (
       templateId: string,
-      patch: { name: string; notes?: string | null; exercises: WorkoutExercise[] }
+      patch: {
+        name: string;
+        notes?: string | null;
+        exercises: WorkoutExercise[];
+        warmup?: WarmupItem[];
+      }
     ) => {
       updateSnapshot((prev) => ({
         ...prev,
@@ -949,6 +1106,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
               orderIndex: idx,
               plannedSets: ex.sets.length,
             })),
+            warmup: resetWarmupItems(patch.warmup),
           };
         }),
       }));
@@ -1064,12 +1222,18 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       updateSnapshot((p) => ({ ...p, defaultRestSeconds })),
     setShowSavedSummary,
     startEmptyWorkout,
+    startWarmupWorkout,
     startWorkoutFromTemplate,
     copyWorkoutToNew,
     startWorkoutWithExercises,
     renameActiveWorkout,
     finishActiveWorkout,
     discardActiveWorkout,
+    applyWarmupPresetToActiveWorkout,
+    toggleWarmupItemComplete,
+    addWarmupItemToActiveWorkout,
+    removeWarmupItemFromActiveWorkout,
+    clearWarmupFromActiveWorkout,
     addExerciseToActiveWorkout,
     removeExerciseFromActiveWorkout,
     undoDeleteExercise,
@@ -1079,6 +1243,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     removeSetFromExercise,
     updateSet,
     toggleSetComplete,
+    toggleSetWarmup,
     applyLastSessionToExercise,
     startRestTimer,
     addRestSeconds,

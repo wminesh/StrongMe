@@ -13,6 +13,7 @@ import {
   Trash2,
   Star,
   Info,
+  Flame,
 } from 'lucide-react';
 import { MALE_BACK_PATHS, MALE_FRONT_PATHS } from '../data/bodyPaths';
 import {
@@ -20,9 +21,14 @@ import {
   type Exercise,
   type MuscleRegion,
   type ReadinessLevel,
+  type WarmupItem,
   type WorkoutExercise,
   type WorkoutSplitShortcut,
 } from '../types/models';
+import {
+  createWarmupItemsFromPreset,
+  inferWarmupFocusFromRegions,
+} from '../data/warmupPresets';
 import {
   RECOVERY_COLORS,
   analyzeSystemicFatigue,
@@ -79,11 +85,13 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
   const [inspectedRegion, setInspectedRegion] = useState<MuscleRegion | null>(null);
   const [readiness, setReadiness] = useState<ReadinessLevel>('Okay');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const [includeWarmup, setIncludeWarmup] = useState(true);
   const [duration, setDuration] = useState<number>(45);
 
   const [previewPlan, setPreviewPlan] = useState<{
     title: string;
     exercises: WorkoutExercise[];
+    warmup?: WarmupItem[];
   } | null>(null);
   const [swapTargetId, setSwapTargetId] = useState<string | null>(null);
   const [savedAsRoutine, setSavedAsRoutine] = useState(false);
@@ -129,7 +137,11 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
       durationMinutes: duration,
     });
     setSavedAsRoutine(false);
-    setPreviewPlan(plan);
+    const warmupFocus = inferWarmupFocusFromRegions(selectedRegions);
+    setPreviewPlan({
+      ...plan,
+      warmup: includeWarmup ? createWarmupItemsFromPreset(warmupFocus) : undefined,
+    });
   };
 
   const handlePreviewSetCount = (wExId: string, delta: number) => {
@@ -191,7 +203,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
 
   const handleStartFromPreview = () => {
     if (!previewPlan) return;
-    startWorkoutWithExercises(previewPlan.title, previewPlan.exercises);
+    startWorkoutWithExercises(previewPlan.title, previewPlan.exercises, previewPlan.warmup);
     onStarted?.();
   };
 
@@ -200,6 +212,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
     createTemplate({
       name: previewPlan.title,
       exercises: previewPlan.exercises,
+      warmup: previewPlan.warmup,
     });
     setSavedAsRoutine(true);
   };
@@ -244,6 +257,29 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
             className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3.5 py-2.5 text-base font-extrabold text-[var(--text)] focus:border-[#ff591f] focus:outline-none"
           />
         </div>
+
+        {previewPlan.warmup && previewPlan.warmup.length > 0 && (
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-bold text-amber-400">
+                <Flame className="h-4 w-4" />
+                <span>Warm-Up Included ({previewPlan.warmup.length} drills)</span>
+              </div>
+              <button
+                type="button"
+                onClick={() =>
+                  setPreviewPlan((prev) => (prev ? { ...prev, warmup: undefined } : prev))
+                }
+                className="text-[11px] font-semibold text-[var(--secondary)] hover:text-red-400"
+              >
+                Remove
+              </button>
+            </div>
+            <div className="mt-1.5 text-xs text-[var(--secondary)]">
+              {previewPlan.warmup.map((w) => w.name).join(' · ')}
+            </div>
+          </div>
+        )}
 
         <div className="space-y-2.5">
           {previewPlan.exercises.map((wEx) => {
@@ -652,6 +688,30 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
             </button>
           )}
         </div>
+      </div>
+
+      {/* Include Warm-Up toggle */}
+      <div className="flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2.5">
+        <div className="flex items-center gap-2 text-xs">
+          <Flame className="h-4 w-4 text-amber-400" />
+          <div>
+            <div className="font-bold">Include 5-min Warm-Up</div>
+            <div className="text-[11px] text-[var(--secondary)]">
+              Tailored mobility &amp; activation drills before lifting
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => setIncludeWarmup((v) => !v)}
+          className={`rounded-full px-3 py-1 text-[11px] font-bold transition ${
+            includeWarmup
+              ? 'bg-amber-500 text-black'
+              : 'bg-[var(--subtle)] text-[var(--secondary)]'
+          }`}
+        >
+          {includeWarmup ? 'Included' : 'Off'}
+        </button>
       </div>
 
       {/* Duration slider */}

@@ -35,6 +35,19 @@ export interface LoggedSet {
   rpe?: number | null;
   completed: boolean;
   isUserEdited: boolean;
+  isWarmup?: boolean;
+}
+
+export type WarmupFocus = 'General' | 'Push' | 'Pull' | 'Legs' | 'Upper' | 'Lower' | 'Full body';
+
+export interface WarmupItem {
+  id: string;
+  name: string;
+  mode: 'duration' | 'reps';
+  durationSeconds?: number | null;
+  reps?: number | null;
+  cue?: string | null;
+  completed: boolean;
 }
 
 export interface WorkoutExercise {
@@ -54,6 +67,7 @@ export interface Workout {
   startedAt: string; // ISO string
   endedAt?: string | null; // ISO string
   exercises: WorkoutExercise[];
+  warmup?: WarmupItem[];
 }
 
 export interface WorkoutTemplate {
@@ -61,6 +75,7 @@ export interface WorkoutTemplate {
   name: string;
   notes?: string | null;
   exercises: WorkoutExercise[];
+  warmup?: WarmupItem[];
   createdAt: string;
   lastUsedAt?: string | null;
 }

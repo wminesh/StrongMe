@@ -26,6 +26,7 @@ import {
 import type { Exercise } from '../types/models';
 import { ExerciseLibraryView } from './ExerciseLibraryView';
 import { ExerciseDetailModal } from './ExerciseDetailModal';
+import { WarmupSection } from './WarmupSection';
 
 export const ActiveWorkoutView: React.FC = () => {
   const {
@@ -51,6 +52,7 @@ export const ActiveWorkoutView: React.FC = () => {
     removeSetFromExercise,
     updateSet,
     toggleSetComplete,
+    toggleSetWarmup,
     applyLastSessionToExercise,
     addRestSeconds,
     togglePauseRestTimer,
@@ -149,6 +151,8 @@ export const ActiveWorkoutView: React.FC = () => {
                 placeholder="Workout Name"
                 className="w-full rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-3 text-lg font-extrabold focus:border-[#ff591f] focus:outline-none"
               />
+
+              <WarmupSection />
 
               <button
                 onClick={() => setShowAddPicker(true)}
@@ -269,6 +273,9 @@ export const ActiveWorkoutView: React.FC = () => {
                       {wEx.sets.map((s, sIdx) => {
                         const prevSet = lastSets?.[sIdx];
                         const displayW = convertToDisplay(s.weight, cardUnit);
+                        const workingIndex = wEx.sets
+                          .slice(0, sIdx + 1)
+                          .filter((item) => !item.isWarmup).length;
 
                         return (
                           <div
@@ -281,13 +288,20 @@ export const ActiveWorkoutView: React.FC = () => {
                               s.completed ? 'bg-[#0dd966]/15' : ''
                             }`}
                           >
-                            <span
-                              className={`tabular-nums text-center text-xs font-extrabold ${
-                                s.completed ? 'text-[#0dd966]' : 'text-[var(--secondary)]'
+                            <button
+                              type="button"
+                              onClick={() => toggleSetWarmup(wEx.id, s.id)}
+                              title={s.isWarmup ? 'Warm-up set (tap for working set)' : 'Tap to mark as warm-up set'}
+                              className={`tabular-nums text-center text-xs font-extrabold rounded-md py-1 transition ${
+                                s.isWarmup
+                                  ? 'bg-amber-500/20 text-amber-400'
+                                  : s.completed
+                                    ? 'text-[#0dd966]'
+                                    : 'text-[var(--secondary)] hover:bg-[var(--subtle)]'
                               }`}
                             >
-                              {sIdx + 1}
-                            </span>
+                              {s.isWarmup ? 'W' : workingIndex}
+                            </button>
 
                             <span className="truncate tabular-nums text-xs text-[var(--secondary)]">
                               {formatSetCompact(prevSet, cardUnit, kind)}
