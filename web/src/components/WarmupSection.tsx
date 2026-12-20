@@ -126,7 +126,7 @@ export const WarmupSection: React.FC = () => {
       <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-3.5">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-[var(--warmup-amber)]">
               <Flame className="h-4 w-4" />
             </div>
             <div className="min-w-0">
@@ -141,7 +141,7 @@ export const WarmupSection: React.FC = () => {
             <button
               type="button"
               onClick={() => applyWarmupPresetToActiveWorkout(suggestedFocus)}
-              className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-amber-400 transition hover:bg-amber-500/25"
+              className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-1.5 text-xs font-bold text-[var(--warmup-amber)] transition hover:bg-amber-500/25"
             >
               <Sparkles className="h-3.5 w-3.5" />
               <span>
@@ -198,8 +198,8 @@ export const WarmupSection: React.FC = () => {
           <div
             className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
               allCompleted
-                ? 'bg-[#0dd966]/20 text-[#0dd966]'
-                : 'bg-amber-500/15 text-amber-400'
+                ? 'bg-[#0dd966]/20 text-[var(--signal-green-text)]'
+                : 'bg-amber-500/15 text-[var(--warmup-amber)]'
             }`}
           >
             {allCompleted ? <Check className="h-4 w-4 stroke-[3]" /> : <Flame className="h-4 w-4" />}
@@ -210,8 +210,8 @@ export const WarmupSection: React.FC = () => {
               <span
                 className={`rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums ${
                   allCompleted
-                    ? 'bg-[#0dd966]/20 text-[#0dd966]'
-                    : 'bg-amber-500/15 text-amber-400'
+                    ? 'bg-[#0dd966]/20 text-[var(--signal-green-text)]'
+                    : 'bg-amber-500/15 text-[var(--warmup-amber)]'
                 }`}
               >
                 {completedCount}/{warmup.length}
@@ -408,7 +408,7 @@ export const WarmupSection: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowAddCustom(true)}
-                className="inline-flex items-center gap-1 text-xs font-bold text-amber-400 hover:underline"
+                className="inline-flex items-center gap-1 text-xs font-bold text-[var(--warmup-amber)] hover:underline"
               >
                 <Plus className="h-3.5 w-3.5" />
                 <span>Add drill</span>

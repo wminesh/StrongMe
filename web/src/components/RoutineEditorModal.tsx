@@ -187,7 +187,7 @@ export const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
           <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-xs font-bold">
-                <Flame className="h-4 w-4 text-amber-400" />
+                <Flame className="h-4 w-4 text-[var(--warmup-amber)]" />
                 <span>Warm-Up ({warmupItems.length > 0 ? `${warmupItems.length} drills` : 'None'})</span>
               </div>
               {warmupItems.length > 0 && (

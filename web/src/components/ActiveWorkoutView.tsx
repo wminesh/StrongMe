@@ -294,9 +294,9 @@ export const ActiveWorkoutView: React.FC = () => {
                               title={s.isWarmup ? 'Warm-up set (tap for working set)' : 'Tap to mark as warm-up set'}
                               className={`tabular-nums text-center text-xs font-extrabold rounded-md py-1 transition ${
                                 s.isWarmup
-                                  ? 'bg-amber-500/20 text-amber-400'
+                                  ? 'bg-amber-500/20 text-[var(--warmup-amber)]'
                                   : s.completed
-                                    ? 'text-[#0dd966]'
+                                    ? 'text-[var(--signal-green-text)]'
                                     : 'text-[var(--secondary)] hover:bg-[var(--subtle)]'
                               }`}
                             >
@@ -436,9 +436,9 @@ export const ActiveWorkoutView: React.FC = () => {
 
       {/* Rest Timer Bar */}
       {(restSecondsRemaining > 0 || restIsPaused) && (
-        <div className="border-t border-[#00e0f2]/30 bg-[var(--card)] px-4 py-2.5">
+        <div className="border-t border-[var(--cool-cyan)]/30 bg-[var(--card)] px-4 py-2.5">
           <div className="mx-auto flex max-w-2xl items-center justify-between">
-            <div className="flex items-center gap-2 text-[#00e0f2]">
+            <div className="flex items-center gap-2 text-[var(--cool-cyan)]">
               <Hourglass className="h-4 w-4" />
               <span className="font-mono text-xl font-extrabold tabular-nums">
                 {formatDurationClock(restSecondsRemaining)}
@@ -459,7 +459,7 @@ export const ActiveWorkoutView: React.FC = () => {
               </button>
               <button
                 onClick={skipRestTimer}
-                className="rounded-full bg-[#00e0f2]/15 px-3.5 py-1.5 text-xs font-bold text-[#00e0f2]"
+                className="rounded-full bg-[var(--cool-cyan)]/15 px-3.5 py-1.5 text-xs font-bold text-[var(--cool-cyan)]"
               >
                 Skip
               </button>

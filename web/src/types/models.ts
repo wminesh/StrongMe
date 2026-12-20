@@ -150,7 +150,6 @@ export interface StoreSnapshot {
   restEndsAt: string | null;
   themeMode: AppThemeMode;
   deletedExerciseIDs: string[];
-  availableEquipment?: string[];
   favoriteExerciseIDs?: string[];
   updatedAt?: string;
 }

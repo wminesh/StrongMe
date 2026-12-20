@@ -73,7 +73,7 @@ const AppShell: React.FC = () => {
                 key={id}
                 onClick={() => setTab(id)}
                 className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition ${
-                  active ? 'bg-[var(--subtle)] text-[#00e0f2]' : 'text-[var(--secondary)]'
+                  active ? 'bg-[var(--subtle)] text-[var(--cool-cyan)]' : 'text-[var(--secondary)]'
                 }`}
               >
                 <Icon className="h-5 w-5" />

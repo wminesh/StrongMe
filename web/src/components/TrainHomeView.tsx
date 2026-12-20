@@ -15,6 +15,8 @@ import {
   MoreHorizontal,
   Pencil,
   Flame,
+  Sun,
+  Moon,
 } from 'lucide-react';
 import type { WarmupFocus, WorkoutTemplate } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
@@ -36,7 +38,13 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
     deleteTemplate,
     user,
     syncStatus,
+    themeMode,
+    setThemeMode,
   } = useWorkoutStore();
+
+  const prefersDark =
+    typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const isDark = themeMode === 'Dark' || (themeMode === 'System' && prefersDark);
 
   const [showBodyMapModal, setShowBodyMapModal] = useState(false);
   const [routineEditorOpen, setRoutineEditorOpen] = useState(false);
@@ -82,26 +90,37 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-extrabold tracking-tight">Workout</h1>
-        <div
-          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--card-border)] bg-[var(--card)] px-3 py-1 text-xs font-medium text-[var(--secondary)]"
-          title={user ? `Signed in as ${user.email}` : 'Local browser storage'}
-        >
-          {syncStatus === 'syncing' ? (
-            <>
-              <Loader2 className="h-3.5 w-3.5 animate-spin text-[#00e0f2]" />
-              <span>Syncing</span>
-            </>
-          ) : user && syncStatus === 'synced' ? (
-            <>
-              <Cloud className="h-3.5 w-3.5 text-[#0dd966]" />
-              <span>Cloud Synced</span>
-            </>
-          ) : (
-            <>
-              <CloudOff className="h-3.5 w-3.5 text-[var(--secondary)]" />
-              <span>Local</span>
-            </>
-          )}
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setThemeMode(isDark ? 'Light' : 'Dark')}
+            className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[var(--card-border)] bg-[var(--card)] text-[var(--secondary)] transition hover:text-[var(--text)]"
+            title={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+            aria-label={isDark ? 'Switch to Light mode' : 'Switch to Dark mode'}
+          >
+            {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+          <div
+            className="inline-flex items-center gap-1.5 rounded-full border border-[var(--card-border)] bg-[var(--card)] px-3 py-1 text-xs font-medium text-[var(--secondary)]"
+            title={user ? `Signed in as ${user.email}` : 'Local browser storage'}
+          >
+            {syncStatus === 'syncing' ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--cool-cyan)]" />
+                <span>Syncing</span>
+              </>
+            ) : user && syncStatus === 'synced' ? (
+              <>
+                <Cloud className="h-3.5 w-3.5 text-[var(--signal-green-text)]" />
+                <span>Cloud Synced</span>
+              </>
+            ) : (
+              <>
+                <CloudOff className="h-3.5 w-3.5 text-[var(--secondary)]" />
+                <span>Local</span>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
@@ -119,7 +138,7 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
         <div className="rounded-2xl border border-amber-500/30 bg-[var(--card)] p-3.5">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-amber-400">
+              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-[var(--warmup-amber)]">
                 <Flame className="h-5 w-5" />
               </div>
               <div>
@@ -152,10 +171,10 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
 
         <button
           onClick={() => setShowBodyMapModal(true)}
-          className="flex w-full items-center justify-between rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-3 text-left transition hover:border-[#00e0f2]"
+          className="flex w-full items-center justify-between rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-3 text-left transition hover:border-[var(--cool-cyan)]"
         >
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#00e0f2]/15 text-[#00e0f2]">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--cool-cyan)]/15 text-[var(--cool-cyan)]">
               <Sparkles className="h-5 w-5" />
             </div>
             <div>
@@ -297,7 +316,7 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
                             }}
                             className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold hover:bg-[var(--subtle)]"
                           >
-                            <Pencil className="h-3.5 w-3.5 text-[#00e0f2]" />
+                            <Pencil className="h-3.5 w-3.5 text-[var(--cool-cyan)]" />
                             <span>Edit Routine</span>
                           </button>
                           <button

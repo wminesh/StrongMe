@@ -41,7 +41,7 @@ export const WorkoutSummaryModal: React.FC = () => {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4">
       <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-[var(--card-border)] bg-[var(--card)] p-6 text-center shadow-2xl">
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#ffcc1a]/15 text-[#ffcc1a]">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-[#ffcc1a]/15 text-[var(--record-gold-text)]">
           <Trophy className="h-8 w-8" />
         </div>
 
@@ -68,7 +68,7 @@ export const WorkoutSummaryModal: React.FC = () => {
         </div>
 
         {showSavedSummary.warmup && showSavedSummary.warmup.length > 0 && (
-          <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-400">
+          <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-[var(--warmup-amber)]">
             Warm-Up: {showSavedSummary.warmup.filter((w) => w.completed).length} of{' '}
             {showSavedSummary.warmup.length} drills completed
           </div>
@@ -98,7 +98,7 @@ export const WorkoutSummaryModal: React.FC = () => {
                         </button>
                       )}
                       {r.isRecord && (
-                        <span className="rounded bg-[#ffcc1a]/20 px-1.5 py-0.5 text-[10px] font-extrabold text-[#ffcc1a]">
+                        <span className="rounded bg-[#ffcc1a]/20 px-1.5 py-0.5 text-[10px] font-extrabold text-[var(--record-gold-text)]">
                           PR
                         </span>
                       )}
@@ -107,7 +107,7 @@ export const WorkoutSummaryModal: React.FC = () => {
                       {r.completedSetsCount} of {r.plannedSetsCount} sets
                     </div>
                   </div>
-                  <span className="shrink-0 tabular-nums text-xs font-bold text-[#00e0f2]">
+                  <span className="shrink-0 tabular-nums text-xs font-bold text-[var(--cool-cyan)]">
                     {r.bestSetSummary}
                   </span>
                 </div>
@@ -123,7 +123,7 @@ export const WorkoutSummaryModal: React.FC = () => {
               saveTemplateFromWorkout(showSavedSummary);
               setSavedRoutine(true);
             }}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--subtle)] py-3 text-sm font-bold disabled:text-[#0dd966]"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[var(--subtle)] py-3 text-sm font-bold disabled:text-[var(--signal-green-text)]"
           >
             {savedRoutine ? (
               <>
@@ -131,7 +131,7 @@ export const WorkoutSummaryModal: React.FC = () => {
               </>
             ) : (
               <>
-                <BookmarkPlus className="h-4 w-4 text-[#00e0f2]" /> Save as Routine
+                <BookmarkPlus className="h-4 w-4 text-[var(--cool-cyan)]" /> Save as Routine
               </>
             )}
           </button>

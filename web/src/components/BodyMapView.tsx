@@ -261,7 +261,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
         {previewPlan.warmup && previewPlan.warmup.length > 0 && (
           <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-amber-400">
+              <div className="flex items-center gap-2 text-xs font-bold text-[var(--warmup-amber)]">
                 <Flame className="h-4 w-4" />
                 <span>Warm-Up Included ({previewPlan.warmup.length} drills)</span>
               </div>
@@ -333,7 +333,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
                 <button
                   type="button"
                   onClick={() => setSwapTargetId(wEx.id)}
-                  className="rounded-xl bg-[var(--subtle)] p-2 text-[#00e0f2] hover:bg-[#00e0f2]/15"
+                  className="rounded-xl bg-[var(--subtle)] p-2 text-[var(--cool-cyan)] hover:bg-[var(--cool-cyan)]/15"
                   title="Swap exercise"
                 >
                   <ArrowLeftRight className="h-3.5 w-3.5" />
@@ -359,7 +359,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
             type="button"
             disabled={savedAsRoutine}
             onClick={handleSavePreviewAsRoutine}
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--subtle)] py-3 text-sm font-bold disabled:text-[#0dd966]"
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--subtle)] py-3 text-sm font-bold disabled:text-[var(--signal-green-text)]"
           >
             {savedAsRoutine ? (
               <>
@@ -368,7 +368,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
               </>
             ) : (
               <>
-                <BookmarkPlus className="h-4 w-4 text-[#00e0f2]" />
+                <BookmarkPlus className="h-4 w-4 text-[var(--cool-cyan)]" />
                 <span>Save as Routine</span>
               </>
             )}
@@ -406,8 +406,8 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
   return (
     <div className="space-y-4">
       {fatigue.isHighFatigue && fatigue.alertMessage && (
-        <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-300">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
+        <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-[var(--warmup-amber)]">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warmup-amber)]" />
           <span>{fatigue.alertMessage}</span>
         </div>
       )}
@@ -476,10 +476,10 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
                     fillOpacity={structural ? 0.5 : isSelected ? 0.95 : 0.62}
                     stroke={
                       isSelected
-                        ? '#ffffff'
+                        ? 'var(--text)'
                         : isInspected
-                          ? '#00e0f2'
-                          : 'rgba(18,20,23,0.6)'
+                          ? 'var(--cool-cyan)'
+                          : 'rgba(18,20,23,0.55)'
                     }
                     strokeWidth={isSelected ? 4 : isInspected ? 3 : 1.5}
                   />
@@ -583,8 +583,8 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
         </div>
 
         {recoveringTargets.length > 0 && (
-          <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
-            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-400" />
+          <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-[var(--warmup-amber)]">
+            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--warmup-amber)]" />
             <span>
               {recoveringTargets.length === 1
                 ? `${recoveringTargets[0].region} is ${recoveringTargets[0].readinessPercent}% recovered — consider lighter volume or swapping.`
@@ -665,7 +665,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
         {/* Favorite / Starred Machines Preference */}
         <div className="mt-2.5 flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2">
           <div className="flex items-center gap-2 text-xs">
-            <Star className="h-3.5 w-3.5 fill-[#ffcc1a] text-[#ffcc1a]" />
+            <Star className="h-3.5 w-3.5 fill-[#ffcc1a] text-[var(--record-gold-text)]" />
             <span>
               {favoriteExerciseIDs.length > 0
                 ? `Prioritizing ${favoriteExerciseIDs.length} starred ${
@@ -693,7 +693,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
       {/* Include Warm-Up toggle */}
       <div className="flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2.5">
         <div className="flex items-center gap-2 text-xs">
-          <Flame className="h-4 w-4 text-amber-400" />
+          <Flame className="h-4 w-4 text-[var(--warmup-amber)]" />
           <div>
             <div className="font-bold">Include 5-min Warm-Up</div>
             <div className="text-[11px] text-[var(--secondary)]">

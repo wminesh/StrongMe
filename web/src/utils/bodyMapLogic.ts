@@ -456,7 +456,6 @@ export function generateRecommendedWorkout(params: {
   targetRegions: MuscleRegion[];
   readiness: ReadinessLevel;
   equipmentFilter?: EquipmentFilter;
-  availableEquipment?: string[];
   favoriteExerciseIDs?: string[];
   favoritesOnly?: boolean;
   recovery?: Record<MuscleRegion, RegionRecovery>;
@@ -469,7 +468,6 @@ export function generateRecommendedWorkout(params: {
     targetRegions,
     readiness,
     equipmentFilter = 'All',
-    availableEquipment = [],
     favoriteExerciseIDs = [],
     favoritesOnly = false,
     recovery,
@@ -510,7 +508,6 @@ export function generateRecommendedWorkout(params: {
   }
 
   const favSet = new Set(favoriteExerciseIDs);
-  const eqSet = new Set(availableEquipment.map((eq) => eq.toLowerCase()));
   const excludeSet = new Set(excludeExerciseIDs);
   const recentSet = new Set(
     workouts
@@ -521,9 +518,6 @@ export function generateRecommendedWorkout(params: {
   const activePool = exercises.filter((e) => {
     if (e.archived) return false;
     if (favoritesOnly && favSet.size > 0 && !favSet.has(e.id)) return false;
-    if (eqSet.size > 0) {
-      return eqSet.has(e.equipment.toLowerCase());
-    }
     if (equipmentFilter !== 'All') {
       return e.equipment.toLowerCase() === equipmentFilter.toLowerCase();
     }

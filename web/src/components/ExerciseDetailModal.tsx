@@ -35,7 +35,7 @@ export const ExerciseDetailModal: React.FC<{
             <button
               onClick={() => toggleFavoriteExercise(exercise.id)}
               className={`rounded-full bg-[var(--subtle)] p-2 transition ${
-                isFav ? 'text-[#ffcc1a]' : 'text-[var(--secondary)] hover:text-[#ffcc1a]'
+                isFav ? 'text-[var(--record-gold-text)]' : 'text-[var(--secondary)] hover:text-[var(--record-gold-text)]'
               }`}
               title={isFav ? 'Remove from Starred' : 'Star machine/exercise'}
             >
@@ -104,7 +104,7 @@ export const ExerciseDetailModal: React.FC<{
                     {sets.map((s, idx) => (
                       <span
                         key={s.id}
-                        className="tabular-nums rounded-md bg-[var(--card)] px-2 py-0.5 text-xs text-[#00e0f2]"
+                        className="tabular-nums rounded-md bg-[var(--card)] px-2 py-0.5 text-xs text-[var(--cool-cyan)]"
                       >
                         #{idx + 1}: {formatSetFull(s, weightUnit, exercise.kind)}
                       </span>

@@ -90,10 +90,7 @@ interface WorkoutContextValue {
   skipRestTimer: () => void;
 
   // Library & Templates
-  availableEquipment: string[];
   favoriteExerciseIDs: string[];
-  setAvailableEquipment: (eq: string[]) => void;
-  toggleAvailableEquipment: (eq: string) => void;
   toggleFavoriteExercise: (exerciseId: string) => void;
   addCustomExercise: (ex: Omit<Exercise, 'id' | 'isCustom' | 'archived'>) => Exercise;
   toggleArchiveExercise: (exerciseId: string) => void;
@@ -162,7 +159,6 @@ function loadInitialSnapshot(): StoreSnapshot {
         restEndsAt: parsed.restEndsAt ?? null,
         themeMode: parsed.themeMode ?? 'Dark',
         deletedExerciseIDs: parsed.deletedExerciseIDs ?? [],
-        availableEquipment: parsed.availableEquipment ?? [],
         favoriteExerciseIDs: parsed.favoriteExerciseIDs ?? [],
         updatedAt: parsed.updatedAt ?? new Date().toISOString(),
       };
@@ -182,7 +178,6 @@ function loadInitialSnapshot(): StoreSnapshot {
     restEndsAt: null,
     themeMode: 'Dark',
     deletedExerciseIDs: [],
-    availableEquipment: [],
     favoriteExerciseIDs: [],
     updatedAt: new Date().toISOString(),
   };
@@ -212,15 +207,24 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return () => window.clearInterval(id);
   }, []);
 
-  // Apply theme class to <html>
+  // Apply theme class to <html> and listen for OS theme changes in System mode
   useEffect(() => {
     const root = document.documentElement;
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    const isDark =
-      snapshot.themeMode === 'Dark' || (snapshot.themeMode === 'System' && prefersDark);
-    root.classList.toggle('dark', isDark);
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', isDark ? '#121417' : '#f5f5f0');
+    const mq = window.matchMedia('(prefers-color-scheme: dark)');
+
+    const applyTheme = () => {
+      const isDark =
+        snapshot.themeMode === 'Dark' || (snapshot.themeMode === 'System' && mq.matches);
+      root.classList.toggle('dark', isDark);
+      const meta = document.querySelector('meta[name="theme-color"]');
+      if (meta) meta.setAttribute('content', isDark ? '#121417' : '#f5f5f0');
+    };
+
+    applyTheme();
+    if (snapshot.themeMode === 'System') {
+      mq.addEventListener('change', applyTheme);
+      return () => mq.removeEventListener('change', applyTheme);
+    }
   }, [snapshot.themeMode]);
 
   // Persist to localStorage
@@ -962,25 +966,6 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [updateSnapshot]
   );
 
-  const setAvailableEquipment = useCallback(
-    (availableEquipment: string[]) => {
-      updateSnapshot((prev) => ({ ...prev, availableEquipment }));
-    },
-    [updateSnapshot]
-  );
-
-  const toggleAvailableEquipment = useCallback(
-    (eq: string) => {
-      updateSnapshot((prev) => {
-        const current = prev.availableEquipment ?? [];
-        const exists = current.includes(eq);
-        const next = exists ? current.filter((item) => item !== eq) : [...current, eq];
-        return { ...prev, availableEquipment: next };
-      });
-    },
-    [updateSnapshot]
-  );
-
   const toggleFavoriteExercise = useCallback(
     (exerciseId: string) => {
       updateSnapshot((prev) => {
@@ -1249,10 +1234,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     addRestSeconds,
     togglePauseRestTimer,
     skipRestTimer,
-    availableEquipment: snapshot.availableEquipment ?? [],
     favoriteExerciseIDs: snapshot.favoriteExerciseIDs ?? [],
-    setAvailableEquipment,
-    toggleAvailableEquipment,
     toggleFavoriteExercise,
     addCustomExercise,
     toggleArchiveExercise,

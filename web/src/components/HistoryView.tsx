@@ -118,7 +118,7 @@ export const HistoryView: React.FC = () => {
                 }}
                 className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--subtle)] px-3.5 py-2 text-xs font-semibold"
               >
-                <BookmarkPlus className="h-3.5 w-3.5 text-[#00e0f2]" />
+                <BookmarkPlus className="h-3.5 w-3.5 text-[var(--cool-cyan)]" />
                 {savedToast ? 'Saved to Routines!' : 'Save as Routine'}
               </button>
               <button

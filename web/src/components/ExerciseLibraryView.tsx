@@ -164,7 +164,7 @@ export const ExerciseLibraryView: React.FC<{
           onClick={() => setStarredOnly((v) => !v)}
           className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
             starredOnly
-              ? 'border-[#ffcc1a] bg-[#ffcc1a]/15 text-[#ffcc1a]'
+              ? 'border-[var(--record-gold-text)] bg-[#ffcc1a]/15 text-[var(--record-gold-text)]'
               : 'border-[var(--card-border)] bg-[var(--card)] text-[var(--secondary)]'
           }`}
         >
@@ -178,7 +178,7 @@ export const ExerciseLibraryView: React.FC<{
             onClick={() => setMyGymOnly((v) => !v)}
             className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
               myGymOnly
-                ? 'border-[#00e0f2] bg-[#00e0f2]/15 text-[#00e0f2]'
+                ? 'border-[var(--cool-cyan)] bg-[var(--cool-cyan)]/15 text-[var(--cool-cyan)]'
                 : 'border-[var(--card-border)] bg-[var(--card)] text-[var(--secondary)]'
             }`}
           >
@@ -223,7 +223,7 @@ export const ExerciseLibraryView: React.FC<{
                           )}
                         </div>
                         {bestLast && (
-                          <div className="mt-0.5 tabular-nums text-xs font-medium text-[#00e0f2]">
+                          <div className="mt-0.5 tabular-nums text-xs font-medium text-[var(--cool-cyan)]">
                             Last: {formatSetFull(bestLast, weightUnit, ex.kind)}
                           </div>
                         )}
@@ -238,8 +238,8 @@ export const ExerciseLibraryView: React.FC<{
                           }}
                           className={`rounded-full p-1.5 transition ${
                             favSet.has(ex.id)
-                              ? 'text-[#ffcc1a]'
-                              : 'text-[var(--secondary)] hover:text-[#ffcc1a]'
+                              ? 'text-[var(--record-gold-text)]'
+                              : 'text-[var(--secondary)] hover:text-[var(--record-gold-text)]'
                           }`}
                           title={favSet.has(ex.id) ? 'Remove from Starred' : 'Star machine/exercise'}
                         >

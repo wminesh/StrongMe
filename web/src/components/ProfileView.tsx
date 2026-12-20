@@ -241,7 +241,7 @@ export const ProfileView: React.FC = () => {
           <span className="text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
             Cloud Sync (Supabase)
           </span>
-          <span className="text-xs font-semibold text-[#00e0f2]">
+          <span className="text-xs font-semibold text-[var(--cool-cyan)]">
             {user ? syncStatus : clientReady ? 'Not signed in' : 'Setup required'}
           </span>
         </div>
@@ -252,7 +252,7 @@ export const ProfileView: React.FC = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <div className="flex items-center gap-2 text-sm font-bold">
-                    <Cloud className="h-4 w-4 text-[#0dd966]" />
+                    <Cloud className="h-4 w-4 text-[var(--signal-green-text)]" />
                     <span>{user.email}</span>
                   </div>
                   <div className="text-xs text-[var(--secondary)]">
@@ -271,7 +271,7 @@ export const ProfileView: React.FC = () => {
 
               <button
                 onClick={() => syncNow()}
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#00e0f2]/15 py-2.5 text-xs font-bold text-[#00e0f2]"
+                className="flex w-full items-center justify-center gap-2 rounded-xl bg-[var(--cool-cyan)]/15 py-2.5 text-xs font-bold text-[var(--cool-cyan)]"
               >
                 <RefreshCw className="h-3.5 w-3.5" />
                 <span>Sync Now</span>
@@ -333,7 +333,7 @@ export const ProfileView: React.FC = () => {
           ) : null}
 
           {syncError && <p className="text-xs text-red-400">{syncError}</p>}
-          {authMsg && <p className="text-xs text-[#00e0f2]">{authMsg}</p>}
+          {authMsg && <p className="text-xs text-[var(--cool-cyan)]">{authMsg}</p>}
 
           {/* Collapsible Supabase Project Setup */}
           <div className="border-t border-[var(--card-border)] pt-3">
@@ -416,7 +416,7 @@ export const ProfileView: React.FC = () => {
         <div className="divide-y divide-[var(--card-border)] rounded-2xl border border-[var(--card-border)] bg-[var(--card)]">
           <button
             onClick={handleExportCSV}
-            className="flex w-full items-center gap-2.5 px-4 py-3.5 text-left text-sm font-semibold text-[#00e0f2]"
+            className="flex w-full items-center gap-2.5 px-4 py-3.5 text-left text-sm font-semibold text-[var(--cool-cyan)]"
           >
             <Download className="h-4 w-4" /> Export Workouts as CSV
           </button>

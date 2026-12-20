@@ -1,18 +1,24 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --bg: #f5f5f0;
   --card: #ffffff;
-  --card-border: #e0e0db;
-  --secondary: #737373;
-  --input: #efefef;
-  --pill: #e0e0e0;
-  --subtle: #ebebeb;
+  --card-border: #dcdcd6;
+  --secondary: #5c6066;
+  --input: #efefea;
+  --pill: #e2e2dc;
+  --subtle: #eaeae4;
   --text: #121417;
   --signal-orange: #ff591f;
-  --cool-cyan: #00e0f2;
+  --cool-cyan: #008899;
+  --cool-cyan-bright: #00e0f2;
   --signal-green: #0dd966;
+  --signal-green-text: #0a8f44;
   --record-gold: #ffcc1a;
+  --record-gold-text: #a66a00;
+  --warmup-amber: #b45309;
+  color-scheme: light;
 }
 
 html.dark {
@@ -24,6 +30,12 @@ html.dark {
   --pill: #383838;
   --subtle: #292929;
   --text: #f5f5f5;
+  --cool-cyan: #00e0f2;
+  --cool-cyan-bright: #00e0f2;
+  --signal-green-text: #0dd966;
+  --record-gold-text: #ffcc1a;
+  --warmup-amber: #fbbf24;
+  color-scheme: dark;
 }
 
 * {
