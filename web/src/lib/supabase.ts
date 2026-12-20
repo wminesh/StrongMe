@@ -2,6 +2,9 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
 const CONFIG_KEY = 'StrongMe.SupabaseConfig.v1';
 
+const DEFAULT_SUPABASE_URL = 'https://qrdielqbxemlelnkoyrz.supabase.co';
+const DEFAULT_SUPABASE_KEY = 'sb_publishable_P1QM7Zxo5B0J3BoeF8mnfw_iylGYf9C';
+
 export interface SupabaseConfig {
   url: string;
   anonKey: string;
@@ -15,13 +18,14 @@ export function getSupabaseConfig(): SupabaseConfig | null {
   }
   try {
     const raw = localStorage.getItem(CONFIG_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as SupabaseConfig;
-    if (parsed.url && parsed.anonKey) return parsed;
+    if (raw) {
+      const parsed = JSON.parse(raw) as SupabaseConfig;
+      if (parsed.url && parsed.anonKey) return parsed;
+    }
   } catch {
     // ignore
   }
-  return null;
+  return { url: DEFAULT_SUPABASE_URL, anonKey: DEFAULT_SUPABASE_KEY };
 }
 
 export function saveSupabaseConfig(config: SupabaseConfig | null) {
@@ -62,12 +66,16 @@ alter table public.user_store enable row level security;
 
 create policy "Users can read own store"
   on public.user_store for select
-  using (auth.uid() = user_id);
+  to authenticated
+  using ((select auth.uid()) = user_id);
 
 create policy "Users can insert own store"
   on public.user_store for insert
-  with check (auth.uid() = user_id);
+  to authenticated
+  with check ((select auth.uid()) = user_id);
 
 create policy "Users can update own store"
   on public.user_store for update
-  using (auth.uid() = user_id);`;
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);`;
