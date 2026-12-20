@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
-import { ChevronRight, Copy, Trash2, BookmarkPlus, X, Clock, Dumbbell, Info } from 'lucide-react';
-import type { Exercise, Workout } from '../types/models';
+import { ChevronDown, ChevronRight, ChevronUp, Copy, Trash2, BookmarkPlus, X, Clock, Dumbbell, Info } from 'lucide-react';
+import type { Exercise, MuscleRegion, Workout } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { formatDurationClock, formatSetFull, totalVolume } from '../utils/workoutLogic';
 import {
@@ -9,6 +9,7 @@ import {
   RECOVERY_COLORS,
   summarizeWorkoutMuscleImpact,
 } from '../utils/bodyMapLogic';
+import { BodyMapSvg } from './BodyMapSvg';
 import { ExerciseDetailModal } from './ExerciseDetailModal';
 
 export const HistoryView: React.FC = () => {
@@ -23,6 +24,8 @@ export const HistoryView: React.FC = () => {
   const [selected, setSelected] = useState<Workout | null>(null);
   const [savedToast, setSavedToast] = useState(false);
   const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
+  const [showBodyMap, setShowBodyMap] = useState(true);
+  const [inspectedRegion, setInspectedRegion] = useState<MuscleRegion | null>(null);
 
   const exMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
   const overallRecovery = useMemo(
@@ -33,6 +36,18 @@ export const HistoryView: React.FC = () => {
     () => (selected ? summarizeWorkoutMuscleImpact(selected, exercises, overallRecovery) : []),
     [selected, exercises, overallRecovery]
   );
+
+  const recoverySummaryText = useMemo(() => {
+    const regions = Object.values(overallRecovery);
+    const recovering = regions.filter((r) => r.state === 'Recovering').length;
+    const almostReady = regions.filter((r) => r.state === 'Almost Ready').length;
+    const parts: string[] = [];
+    if (recovering > 0) parts.push(`${recovering} Recovering`);
+    if (almostReady > 0) parts.push(`${almostReady} Almost Ready`);
+    return parts.length > 0 ? parts.join(' · ') : 'All muscles ready';
+  }, [overallRecovery]);
+
+  const inspectedRecovery = inspectedRegion ? overallRecovery[inspectedRegion] : null;
 
   return (
     <div className="space-y-4">
@@ -47,7 +62,84 @@ export const HistoryView: React.FC = () => {
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-[var(--card-border)] rounded-2xl border border-[var(--card-border)] bg-[var(--card)]">
+        <>
+          <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)]">
+            <button
+              type="button"
+              onClick={() => setShowBodyMap((v) => !v)}
+              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+            >
+              <div>
+                <div className="text-sm font-bold text-[var(--text)]">Body Map</div>
+                <div className="text-xs text-[var(--secondary)]">{recoverySummaryText}</div>
+              </div>
+              {showBodyMap ? (
+                <ChevronUp className="h-4 w-4 shrink-0 text-[var(--secondary)]" />
+              ) : (
+                <ChevronDown className="h-4 w-4 shrink-0 text-[var(--secondary)]" />
+              )}
+            </button>
+
+            {showBodyMap && (
+              <div className="border-t border-[var(--card-border)] px-4 py-3.5 space-y-3">
+                <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-[var(--secondary)]">
+                  {(['Ready', 'Almost Ready', 'Recovering', 'Neglected'] as const).map((st) => (
+                    <span key={st} className="inline-flex items-center gap-1.5">
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: RECOVERY_COLORS[st] }}
+                      />
+                      {st}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="flex justify-center">
+                  <BodyMapSvg
+                    perspective="Dual View"
+                    className="h-[220px] w-full max-w-[380px] select-none"
+                    onRegionClick={setInspectedRegion}
+                    getRegionStyle={(region) => {
+                      const rec = overallRecovery[region];
+                      const isInspected = inspectedRegion === region;
+                      return {
+                        fill: rec ? RECOVERY_COLORS[rec.state] : 'rgba(150, 150, 150, 0.35)',
+                        fillOpacity: isInspected ? 0.92 : 0.65,
+                        stroke: isInspected ? 'var(--cool-cyan)' : 'rgba(18,20,23,0.55)',
+                        strokeWidth: isInspected ? 3.5 : 1.5,
+                      };
+                    }}
+                  />
+                </div>
+
+                {inspectedRecovery ? (
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--subtle)] px-3 py-2 text-xs">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--text)]">
+                      <span
+                        className="h-2 w-2 rounded-full"
+                        style={{ backgroundColor: RECOVERY_COLORS[inspectedRecovery.state] }}
+                      />
+                      {inspectedRecovery.region}
+                    </span>
+                    <span className="tabular-nums text-[var(--secondary)]">
+                      <strong style={{ color: RECOVERY_COLORS[inspectedRecovery.state] }}>
+                        {inspectedRecovery.readinessPercent}%
+                      </strong>{' '}
+                      · {inspectedRecovery.state}
+                      {inspectedRecovery.hoursSinceLastTrained !== null &&
+                        ` · ${Math.round(inspectedRecovery.hoursSinceLastTrained)}h ago`}
+                    </span>
+                  </div>
+                ) : (
+                  <p className="text-center text-[11px] text-[var(--secondary)]">
+                    Tap any muscle to inspect current readiness.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
+          <div className="divide-y divide-[var(--card-border)] rounded-2xl border border-[var(--card-border)] bg-[var(--card)]">
           {workouts.map((w) => {
             const vol = totalVolume(w, weightUnit);
             const completedSets = w.exercises.reduce(
@@ -115,7 +207,8 @@ export const HistoryView: React.FC = () => {
               </div>
             );
           })}
-        </div>
+          </div>
+        </>
       )}
 
       {selected && (

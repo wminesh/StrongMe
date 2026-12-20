@@ -5,7 +5,7 @@ export interface BodyPartPathData {
   right: string[];
 }
 
-export const MALE_FRONT_PATHS: BodyPartPathData[] = [
+export const FRONT_BODY_PATHS: BodyPartPathData[] = [
   {
     "slug": "chest",
     "common": [],
@@ -362,7 +362,7 @@ export const MALE_FRONT_PATHS: BodyPartPathData[] = [
   }
 ];
 
-export const MALE_BACK_PATHS: BodyPartPathData[] = [
+export const BACK_BODY_PATHS: BodyPartPathData[] = [
   {
     "slug": "neck",
     "common": [],

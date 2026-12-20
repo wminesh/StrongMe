@@ -15,7 +15,7 @@ import {
   Info,
   Flame,
 } from 'lucide-react';
-import { MALE_BACK_PATHS, MALE_FRONT_PATHS } from '../data/bodyPaths';
+import { BodyMapSvg, type BodyMapPerspective } from './BodyMapSvg';
 import {
   ALL_MUSCLE_REGIONS,
   type EquipmentFilter,
@@ -35,8 +35,6 @@ import {
   analyzeSystemicFatigue,
   calculateRegionRecovery,
   generateRecommendedWorkout,
-  isStructuralSlug,
-  slugToMuscleRegion,
   splitRegions,
 } from '../utils/bodyMapLogic';
 import { createEmptySet } from '../utils/workoutLogic';
@@ -44,13 +42,7 @@ import { useWorkoutStore } from '../store/WorkoutContext';
 import { ExerciseLibraryView } from './ExerciseLibraryView';
 import { ExerciseDetailModal } from './ExerciseDetailModal';
 
-type Perspective = 'Dual View' | 'Anterior' | 'Posterior';
-
-const VIEW_BOXES: Record<Perspective, string> = {
-  'Dual View': '0 95 1445 1280',
-  Anterior: '0 95 727 1280',
-  Posterior: '718 95 727 1280',
-};
+type Perspective = BodyMapPerspective;
 
 const READINESS_LEVELS: { level: ReadinessLevel; desc: string }[] = [
   { level: 'Wrecked', desc: 'Minimal volume' },
@@ -96,12 +88,6 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
   );
 
   const fatigue = useMemo(() => analyzeSystemicFatigue(workouts), [workouts]);
-
-  const pathGroups = useMemo(() => {
-    if (perspective === 'Anterior') return MALE_FRONT_PATHS;
-    if (perspective === 'Posterior') return MALE_BACK_PATHS;
-    return [...MALE_FRONT_PATHS, ...MALE_BACK_PATHS];
-  }, [perspective]);
 
   const toggleRegion = (region: MuscleRegion) => {
     setInspectedRegion(region);
@@ -436,49 +422,25 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
 
       {/* SVG Anatomical Map */}
       <div className="relative flex flex-col items-center rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4">
-        <svg
-          viewBox={VIEW_BOXES[perspective]}
-          className="h-[320px] w-full max-w-[440px] select-none"
-        >
-          {pathGroups.map((group, gIdx) => {
-            const structural = isStructuralSlug(group.slug);
-            const region = slugToMuscleRegion(group.slug);
-            const isSelected = region ? selectedRegions.includes(region) : false;
-            const isInspected = region ? inspectedRegion === region : false;
-            const rec = region ? recovery[region] : null;
-            const fill = structural
-              ? 'rgba(130, 138, 148, 0.25)'
-              : rec
-                ? RECOVERY_COLORS[rec.state]
-                : 'rgba(150, 150, 150, 0.35)';
-
-            const allPaths = [...group.common, ...group.left, ...group.right];
-            return (
-              <g
-                key={`${group.slug}-${gIdx}`}
-                onClick={() => region && setInspectedRegion(region)}
-                className={region ? 'cursor-pointer transition-opacity hover:opacity-90' : ''}
-              >
-                {allPaths.map((d, pIdx) => (
-                  <path
-                    key={pIdx}
-                    d={d}
-                    fill={fill}
-                    fillOpacity={structural ? 0.5 : isSelected ? 0.95 : 0.62}
-                    stroke={
-                      isSelected
-                        ? 'var(--text)'
-                        : isInspected
-                          ? 'var(--cool-cyan)'
-                          : 'rgba(18,20,23,0.55)'
-                    }
-                    strokeWidth={isSelected ? 4 : isInspected ? 3 : 1.5}
-                  />
-                ))}
-              </g>
-            );
-          })}
-        </svg>
+        <BodyMapSvg
+          perspective={perspective}
+          onRegionClick={setInspectedRegion}
+          getRegionStyle={(region) => {
+            const isSelected = selectedRegions.includes(region);
+            const isInspected = inspectedRegion === region;
+            const rec = recovery[region];
+            return {
+              fill: rec ? RECOVERY_COLORS[rec.state] : 'rgba(150, 150, 150, 0.35)',
+              fillOpacity: isSelected ? 0.95 : 0.62,
+              stroke: isSelected
+                ? 'var(--text)'
+                : isInspected
+                  ? 'var(--cool-cyan)'
+                  : 'rgba(18,20,23,0.55)',
+              strokeWidth: isSelected ? 4 : isInspected ? 3 : 1.5,
+            };
+          }}
+        />
 
         {inspectedInfo ? (
           <div className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--subtle)] px-3.5 py-2 text-xs">
