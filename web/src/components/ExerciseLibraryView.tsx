@@ -179,7 +179,7 @@ export const ExerciseLibraryView: React.FC<{
                         </div>
                         {bestLast && (
                           <div className="mt-0.5 tabular-nums text-xs font-medium text-[#00e0f2]">
-                            Last: {formatSetFull(bestLast, weightUnit)}
+                            Last: {formatSetFull(bestLast, weightUnit, ex.kind)}
                           </div>
                         )}
                       </div>

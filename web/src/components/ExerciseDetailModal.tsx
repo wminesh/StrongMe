@@ -93,7 +93,7 @@ export const ExerciseDetailModal: React.FC<{
                         key={s.id}
                         className="tabular-nums rounded-md bg-[var(--card)] px-2 py-0.5 text-xs text-[#00e0f2]"
                       >
-                        #{idx + 1}: {formatSetFull(s, weightUnit)}
+                        #{idx + 1}: {formatSetFull(s, weightUnit, exercise.kind)}
                       </span>
                     ))}
                   </div>

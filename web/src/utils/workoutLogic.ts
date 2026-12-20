@@ -69,6 +69,49 @@ export function stepReps(currentReps: number | null | undefined, direction: numb
   return Math.max(0, (currentReps ?? 0) + direction * step);
 }
 
+export function stepDuration(
+  currentSeconds: number | null | undefined,
+  direction: number,
+  stepSeconds = 15
+): number {
+  return Math.max(0, (currentSeconds ?? 0) + direction * stepSeconds);
+}
+
+export function stepDistance(
+  currentKm: number | null | undefined,
+  direction: number,
+  stepKm = 0.5
+): number {
+  const next = Math.max(0, (currentKm ?? 0) + direction * stepKm);
+  return Math.round(next * 100) / 100;
+}
+
+export interface ExerciseKindFieldConfig {
+  hasWeight: boolean;
+  hasReps: boolean;
+  hasDistance: boolean;
+  hasDuration: boolean;
+  weightMode: 'standard' | 'added' | 'assisted';
+}
+
+export function getExerciseKindFields(kind: ExerciseKind = 'Weight & reps'): ExerciseKindFieldConfig {
+  switch (kind) {
+    case 'Bodyweight':
+      return { hasWeight: true, hasReps: true, hasDistance: false, hasDuration: false, weightMode: 'added' };
+    case 'Assisted bodyweight':
+      return { hasWeight: true, hasReps: true, hasDistance: false, hasDuration: false, weightMode: 'assisted' };
+    case 'Duration':
+      return { hasWeight: false, hasReps: false, hasDistance: false, hasDuration: true, weightMode: 'standard' };
+    case 'Distance & duration':
+      return { hasWeight: false, hasReps: false, hasDistance: true, hasDuration: true, weightMode: 'standard' };
+    case 'Weight & duration':
+      return { hasWeight: true, hasReps: false, hasDistance: false, hasDuration: true, weightMode: 'standard' };
+    case 'Weight & reps':
+    default:
+      return { hasWeight: true, hasReps: true, hasDistance: false, hasDuration: false, weightMode: 'standard' };
+  }
+}
+
 export function applyWeightChip(
   currentKg: number | null | undefined,
   chipValueInUnit: number,
@@ -169,28 +212,36 @@ export function buildSummaryRecaps(
     const completedSets = wEx.sets.filter((s) => s.completed);
     if (completedSets.length === 0) continue;
 
-    let bestWeight = 0;
-    let bestReps = 0;
-    let bestSummary = '';
+    let bestSet: LoggedSet | null = null;
+    let bestWeight = -1;
+    let bestReps = -1;
+    let bestDistance = -1;
+    let bestDuration = -1;
 
     for (const s of completedSets) {
       const w = s.weight ?? 0;
       const r = s.reps ?? 0;
-      if (w > bestWeight || (w === bestWeight && r > bestReps)) {
-        bestWeight = w;
-        bestReps = r;
-        bestSummary = `${formatWeight(w, unit)} × ${r} reps`;
+      const dist = s.distance ?? 0;
+      const dur = s.duration ?? 0;
+
+      if (s.weight != null || s.reps != null) {
+        if (w > bestWeight || (w === bestWeight && r > bestReps)) {
+          bestWeight = w;
+          bestReps = r;
+          bestSet = s;
+        }
       } else if (s.distance != null || s.duration != null) {
-        const parts: string[] = [];
-        if (s.distance != null) parts.push(`${s.distance.toFixed(1)} km`);
-        if (s.duration != null) parts.push(`${s.duration}s`);
-        bestSummary = parts.join(' in ');
+        if (dist > bestDistance || (dist === bestDistance && dur > bestDuration)) {
+          bestDistance = dist;
+          bestDuration = dur;
+          bestSet = s;
+        }
       }
     }
 
-    if (!bestSummary) {
-      bestSummary = `${completedSets.length} sets completed`;
-    }
+    const bestSummary = bestSet
+      ? formatSetFull(bestSet, unit, ex?.kind)
+      : `${completedSets.length} sets completed`;
 
     let pastBestWeight = 0;
     for (const past of pastWorkouts) {
@@ -232,23 +283,63 @@ export function getLastSessionSets(
   return null;
 }
 
-export function formatSetCompact(set: LoggedSet | undefined, unit: WeightUnit): string {
+export function formatSetCompact(
+  set: LoggedSet | undefined,
+  unit: WeightUnit,
+  kind?: ExerciseKind
+): string {
   if (!set) return '–';
+  if (set.distance != null && set.duration != null) {
+    return `${set.distance.toFixed(1)}km·${formatDurationClock(set.duration)}`;
+  }
+  if (set.weight != null && set.duration != null && set.reps == null) {
+    return `${formatWeightNumber(set.weight, unit)}×${formatDurationClock(set.duration)}`;
+  }
+  if (set.duration != null && set.reps == null) {
+    return formatDurationClock(set.duration);
+  }
+  if (set.weight != null && set.weight > 0 && set.reps != null) {
+    const prefix = kind === 'Assisted bodyweight' ? '-' : kind === 'Bodyweight' ? '+' : '';
+    return `${prefix}${formatWeightNumber(set.weight, unit)}×${set.reps}`;
+  }
+  if (kind === 'Bodyweight' && set.reps != null) {
+    return `${set.reps} reps`;
+  }
   if (set.weight != null && set.reps != null) {
     return `${formatWeightNumber(set.weight, unit)}×${set.reps}`;
   }
   if (set.reps != null) return `${set.reps} reps`;
-  if (set.duration != null) return `${set.duration}s`;
+  if (set.distance != null) return `${set.distance.toFixed(1)}km`;
   return '–';
 }
 
-export function formatSetFull(set: LoggedSet | undefined, unit: WeightUnit): string {
+export function formatSetFull(
+  set: LoggedSet | undefined,
+  unit: WeightUnit,
+  kind?: ExerciseKind
+): string {
   if (!set) return '–';
+  if (set.distance != null && set.duration != null) {
+    return `${set.distance.toFixed(1)} km · ${formatDurationClock(set.duration)}`;
+  }
+  if (set.weight != null && set.duration != null && set.reps == null) {
+    return `${formatWeight(set.weight, unit)} × ${formatDurationClock(set.duration)}`;
+  }
+  if (set.duration != null && set.reps == null) {
+    return formatDurationClock(set.duration);
+  }
+  if (set.weight != null && set.weight > 0 && set.reps != null) {
+    const prefix = kind === 'Assisted bodyweight' ? '-' : kind === 'Bodyweight' ? '+' : '';
+    return `${prefix}${formatWeight(set.weight, unit)} × ${set.reps} reps`;
+  }
+  if (kind === 'Bodyweight' && set.reps != null) {
+    return `${set.reps} reps`;
+  }
   if (set.weight != null && set.reps != null) {
     return `${formatWeight(set.weight, unit)} × ${set.reps} reps`;
   }
   if (set.reps != null) return `${set.reps} reps`;
-  if (set.duration != null) return `${set.duration}s`;
+  if (set.distance != null) return `${set.distance.toFixed(1)} km`;
   return '–';
 }
 

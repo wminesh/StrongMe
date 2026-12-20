@@ -152,7 +152,7 @@ export const HistoryView: React.FC = () => {
                         >
                           <span className="text-[var(--secondary)]">Set {idx + 1}</span>
                           <span className="font-medium text-[var(--text)]">
-                            {formatSetFull(s, weightUnit)}
+                            {formatSetFull(s, weightUnit, ex?.kind)}
                             {s.rpe ? ` · RPE ${s.rpe}` : ''}
                           </span>
                         </div>

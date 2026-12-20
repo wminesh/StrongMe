@@ -20,6 +20,7 @@ import {
   formatDurationClock,
   formatSetCompact,
   formatSetFull,
+  getExerciseKindFields,
   getLastSessionSets,
 } from '../utils/workoutLogic';
 import type { Exercise } from '../types/models';
@@ -60,6 +61,19 @@ export const ActiveWorkoutView: React.FC = () => {
   const [showFinishSheet, setShowFinishSheet] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
+  const [confirmDeleteSetId, setConfirmDeleteSetId] = useState<string | null>(null);
+
+  const handleRequestDeleteSet = (workoutExerciseId: string, setId: string, isCompleted: boolean) => {
+    if (isCompleted && confirmDeleteSetId !== setId) {
+      setConfirmDeleteSetId(setId);
+      window.setTimeout(() => {
+        setConfirmDeleteSetId((prev) => (prev === setId ? null : prev));
+      }, 2500);
+      return;
+    }
+    setConfirmDeleteSetId(null);
+    removeSetFromExercise(workoutExerciseId, setId);
+  };
 
   const exMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
 
@@ -146,9 +160,19 @@ export const ActiveWorkoutView: React.FC = () => {
 
               {activeWorkout.exercises.map((wEx, idx) => {
                 const def = exMap.get(wEx.exerciseID);
+                const kind = def?.kind ?? 'Weight & reps';
+                const fields = getExerciseKindFields(kind);
                 const cardUnit = wEx.cardUnit ?? weightUnit;
                 const lastSets = getLastSessionSets(wEx.exerciseID, workouts);
                 const bestLast = lastSets?.find((s) => s.completed) ?? lastSets?.[0];
+                const isSingleInput =
+                  !fields.hasWeight && !fields.hasReps && !fields.hasDistance && fields.hasDuration;
+                const weightColLabel =
+                  fields.weightMode === 'added'
+                    ? `+${cardUnit}`
+                    : fields.weightMode === 'assisted'
+                      ? `-${cardUnit}`
+                      : cardUnit;
 
                 return (
                   <div
@@ -177,12 +201,14 @@ export const ActiveWorkoutView: React.FC = () => {
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1">
-                        <button
-                          onClick={() => toggleExerciseCardUnit(wEx.id)}
-                          className="rounded-md bg-[var(--subtle)] px-2 py-1 text-[10px] font-bold uppercase"
-                        >
-                          {cardUnit}
-                        </button>
+                        {fields.hasWeight && (
+                          <button
+                            onClick={() => toggleExerciseCardUnit(wEx.id)}
+                            className="rounded-md bg-[var(--subtle)] px-2 py-1 text-[10px] font-bold uppercase"
+                          >
+                            {cardUnit}
+                          </button>
+                        )}
                         <button
                           disabled={idx === 0}
                           onClick={() => moveExerciseInActiveWorkout(idx, idx - 1)}
@@ -209,7 +235,7 @@ export const ActiveWorkoutView: React.FC = () => {
                     {bestLast && (
                       <div className="mt-2.5 flex items-center justify-between text-xs">
                         <span className="text-[var(--secondary)]">
-                          Last time: {formatSetFull(bestLast, cardUnit)}
+                          Last time: {formatSetFull(bestLast, cardUnit, kind)}
                         </span>
                         <button
                           onClick={() => applyLastSessionToExercise(wEx.id)}
@@ -221,11 +247,21 @@ export const ActiveWorkoutView: React.FC = () => {
                     )}
 
                     {/* Set Table Header */}
-                    <div className="mt-3 grid grid-cols-[36px_64px_1fr_1fr_40px] items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[var(--secondary)]">
+                    <div
+                      className={`mt-3 grid ${
+                        isSingleInput
+                          ? 'grid-cols-[28px_60px_1fr_72px]'
+                          : 'grid-cols-[28px_60px_1fr_1fr_72px]'
+                      } items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[var(--secondary)]`}
+                    >
                       <span className="text-center">Set</span>
                       <span>Prev</span>
-                      <span className="text-center uppercase">{cardUnit}</span>
-                      <span className="text-center">Reps</span>
+                      {fields.hasWeight && (
+                        <span className="text-center uppercase">{weightColLabel}</span>
+                      )}
+                      {fields.hasDistance && <span className="text-center">km</span>}
+                      {fields.hasReps && <span className="text-center">Reps</span>}
+                      {fields.hasDuration && <span className="text-center">Sec</span>}
                       <span />
                     </div>
 
@@ -237,59 +273,122 @@ export const ActiveWorkoutView: React.FC = () => {
                         return (
                           <div
                             key={s.id}
-                            className={`grid grid-cols-[36px_64px_1fr_1fr_40px] items-center gap-2 rounded-xl px-1 py-1 transition ${
+                            className={`grid ${
+                              isSingleInput
+                                ? 'grid-cols-[28px_60px_1fr_72px]'
+                                : 'grid-cols-[28px_60px_1fr_1fr_72px]'
+                            } items-center gap-2 rounded-xl px-1 py-1 transition ${
                               s.completed ? 'bg-[#0dd966]/15' : ''
                             }`}
                           >
-                            <button
-                              onClick={() =>
-                                wEx.sets.length > 1 && removeSetFromExercise(wEx.id, s.id)
-                              }
-                              title={wEx.sets.length > 1 ? 'Remove set' : ''}
+                            <span
                               className={`tabular-nums text-center text-xs font-extrabold ${
                                 s.completed ? 'text-[#0dd966]' : 'text-[var(--secondary)]'
                               }`}
                             >
                               {sIdx + 1}
-                            </button>
-
-                            <span className="truncate tabular-nums text-xs text-[var(--secondary)]">
-                              {formatSetCompact(prevSet, cardUnit)}
                             </span>
 
-                            <input
-                              type="number"
-                              step="0.5"
-                              value={displayW ?? ''}
-                              onChange={(e) => {
-                                const val = e.target.value === '' ? null : Number(e.target.value);
-                                updateSet(wEx.id, s.id, {
-                                  weight: convertToKg(val, cardUnit),
-                                });
-                              }}
-                              className="w-full rounded-lg bg-[var(--input)] py-2 text-center tabular-nums text-sm font-bold text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[#ff591f]"
-                            />
+                            <span className="truncate tabular-nums text-xs text-[var(--secondary)]">
+                              {formatSetCompact(prevSet, cardUnit, kind)}
+                            </span>
 
-                            <input
-                              type="number"
-                              value={s.reps ?? ''}
-                              onChange={(e) => {
-                                const val = e.target.value === '' ? null : Number(e.target.value);
-                                updateSet(wEx.id, s.id, { reps: val });
-                              }}
-                              className="w-full rounded-lg bg-[var(--input)] py-2 text-center tabular-nums text-sm font-bold text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[#ff591f]"
-                            />
+                            {fields.hasWeight && (
+                              <input
+                                type="number"
+                                step="0.5"
+                                inputMode="decimal"
+                                placeholder="0"
+                                value={displayW ?? ''}
+                                onChange={(e) => {
+                                  const val = e.target.value === '' ? null : Number(e.target.value);
+                                  updateSet(wEx.id, s.id, {
+                                    weight: convertToKg(val, cardUnit),
+                                  });
+                                }}
+                                className="w-full rounded-lg bg-[var(--input)] py-2 text-center tabular-nums text-sm font-bold text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[#ff591f]"
+                              />
+                            )}
 
-                            <button
-                              onClick={() => toggleSetComplete(wEx.id, s.id)}
-                              className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
-                                s.completed
-                                  ? 'border-[#0dd966] bg-[#0dd966] text-black'
-                                  : 'border-[var(--card-border)] bg-[var(--input)] text-transparent hover:border-[#0dd966]/50'
-                              }`}
-                            >
-                              <Check className="h-4 w-4 stroke-[3]" />
-                            </button>
+                            {fields.hasDistance && (
+                              <input
+                                type="number"
+                                step="0.1"
+                                inputMode="decimal"
+                                placeholder="0"
+                                value={s.distance ?? ''}
+                                onChange={(e) => {
+                                  const val = e.target.value === '' ? null : Number(e.target.value);
+                                  updateSet(wEx.id, s.id, { distance: val });
+                                }}
+                                className="w-full rounded-lg bg-[var(--input)] py-2 text-center tabular-nums text-sm font-bold text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[#ff591f]"
+                              />
+                            )}
+
+                            {fields.hasReps && (
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                placeholder="0"
+                                value={s.reps ?? ''}
+                                onChange={(e) => {
+                                  const val = e.target.value === '' ? null : Number(e.target.value);
+                                  updateSet(wEx.id, s.id, { reps: val });
+                                }}
+                                className="w-full rounded-lg bg-[var(--input)] py-2 text-center tabular-nums text-sm font-bold text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[#ff591f]"
+                              />
+                            )}
+
+                            {fields.hasDuration && (
+                              <input
+                                type="number"
+                                inputMode="numeric"
+                                placeholder="0"
+                                value={s.duration ?? ''}
+                                onChange={(e) => {
+                                  const val = e.target.value === '' ? null : Number(e.target.value);
+                                  updateSet(wEx.id, s.id, { duration: val });
+                                }}
+                                className="w-full rounded-lg bg-[var(--input)] py-2 text-center tabular-nums text-sm font-bold text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[#ff591f]"
+                              />
+                            )}
+
+                            <div className="flex items-center justify-end gap-1">
+                              <button
+                                onClick={() => toggleSetComplete(wEx.id, s.id)}
+                                aria-label={s.completed ? 'Mark set incomplete' : 'Mark set complete'}
+                                className={`flex h-9 w-9 items-center justify-center rounded-xl border transition ${
+                                  s.completed
+                                    ? 'border-[#0dd966] bg-[#0dd966] text-black'
+                                    : 'border-[var(--card-border)] bg-[var(--input)] text-transparent hover:border-[#0dd966]/50'
+                                }`}
+                              >
+                                <Check className="h-4 w-4 stroke-[3]" />
+                              </button>
+                              {wEx.sets.length > 1 && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleRequestDeleteSet(wEx.id, s.id, s.completed)}
+                                  title={
+                                    confirmDeleteSetId === s.id
+                                      ? 'Tap again to remove completed set'
+                                      : 'Remove set'
+                                  }
+                                  aria-label={
+                                    confirmDeleteSetId === s.id
+                                      ? 'Confirm remove set'
+                                      : 'Remove set'
+                                  }
+                                  className={`flex h-9 w-7 items-center justify-center rounded-xl transition ${
+                                    confirmDeleteSetId === s.id
+                                      ? 'bg-red-500 text-white'
+                                      : 'text-[var(--secondary)] hover:bg-red-500/10 hover:text-red-400'
+                                  }`}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
                           </div>
                         );
                       })}
