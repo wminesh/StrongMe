@@ -494,4 +494,37 @@ struct SuggestedWorkoutTests {
     }
 }
 
+struct DefaultRoutinesTests {
+
+    @Test("defaultTemplates builds 7 comprehensive routines with 6 exercises each")
+    func defaultTemplatesAreComprehensive() throws {
+        let exercises = WorkoutStore.defaultExercises
+        let templates = WorkoutStore.defaultTemplates(for: exercises)
+
+        #expect(templates.count == 7)
+        for template in templates {
+            #expect(template.exercises.count == 6)
+            #expect(!(template.notes ?? "").isEmpty)
+        }
+    }
+
+    @Test("mergeDefaultTemplates upgrades untouched legacy defaults while keeping custom routines")
+    func mergeDefaultTemplatesUpgradesLegacy() throws {
+        let exercises = WorkoutStore.defaultExercises
+        let legacyPush = WorkoutTemplate(
+            name: "Push Day - Chest & Triceps",
+            exercises: [WorkoutExercise(exerciseID: "bench-press-barbell", position: 0, plannedSets: 3)]
+        )
+        let custom = WorkoutTemplate(
+            name: "My Custom Split",
+            exercises: [WorkoutExercise(exerciseID: "pull-up", position: 0, plannedSets: 4)]
+        )
+
+        let merged = WorkoutStore.mergeDefaultTemplates(existing: [legacyPush, custom], for: exercises)
+        #expect(merged.count == 8)
+        #expect(merged.contains(where: { $0.name == "My Custom Split" }))
+        #expect(merged.first(where: { $0.name.hasPrefix("Push Day") })?.exercises.count == 6)
+    }
+}
+
 

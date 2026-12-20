@@ -13,7 +13,7 @@ import type {
   WorkoutTemplate,
 } from '../types/models';
 import { createWarmupItemsFromPreset, resetWarmupItems } from '../data/warmupPresets';
-import { buildDefaultTemplates, loadDefaultExercises } from '../data/defaultData';
+import { buildDefaultTemplates, loadDefaultExercises, mergeDefaultTemplates } from '../data/defaultData';
 import { createEmptySet } from '../utils/workoutLogic';
 import { getSupabaseClient } from '../lib/supabase';
 
@@ -107,6 +107,7 @@ interface WorkoutContextValue {
   ) => void;
   duplicateTemplate: (templateId: string) => void;
   deleteTemplate: (templateId: string) => void;
+  restoreDefaultTemplates: () => void;
   deleteWorkoutFromHistory: (workoutId: string) => void;
   importSnapshotJSON: (json: string) => boolean;
 }
@@ -151,7 +152,7 @@ function loadInitialSnapshot(): StoreSnapshot {
       return {
         exercises: mergedExercises,
         workouts: parsed.workouts ?? [],
-        templates: parsed.templates ?? buildDefaultTemplates(mergedExercises),
+        templates: mergeDefaultTemplates(parsed.templates, mergedExercises),
         activeWorkout: parsed.activeWorkout ?? null,
         weightUnit: parsed.weightUnit ?? 'kg',
         rpeEnabled: parsed.rpeEnabled ?? false,
@@ -257,14 +258,18 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
         if (cloudTime > localTime) {
           skipNextCloudPush.current = true;
-          setSnapshot((prev) => ({
-            ...prev,
-            ...cloudSnap,
-            exercises: mergeWithDefaultExercises(
+          setSnapshot((prev) => {
+            const mergedExercises = mergeWithDefaultExercises(
               cloudSnap.exercises,
               cloudSnap.deletedExerciseIDs ?? prev.deletedExerciseIDs
-            ),
-          }));
+            );
+            return {
+              ...prev,
+              ...cloudSnap,
+              exercises: mergedExercises,
+              templates: mergeDefaultTemplates(cloudSnap.templates, mergedExercises),
+            };
+          });
         }
       }
       setSyncStatus('synced');
@@ -1142,6 +1147,13 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [updateSnapshot]
   );
 
+  const restoreDefaultTemplates = useCallback(() => {
+    updateSnapshot((prev) => ({
+      ...prev,
+      templates: mergeDefaultTemplates(prev.templates, prev.exercises, true),
+    }));
+  }, [updateSnapshot]);
+
   const deleteWorkoutFromHistory = useCallback(
     (workoutId: string) => {
       updateSnapshot((prev) => ({
@@ -1243,6 +1255,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     updateTemplate,
     duplicateTemplate,
     deleteTemplate,
+    restoreDefaultTemplates,
     deleteWorkoutFromHistory,
     importSnapshotJSON,
   };

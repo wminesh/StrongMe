@@ -61,7 +61,7 @@ final class WorkoutStore {
             exercises = merged
             
             if let savedTemplates = snapshot.templates {
-                templates = savedTemplates
+                templates = Self.mergeDefaultTemplates(existing: savedTemplates, for: merged)
             } else {
                 templates = Self.defaultTemplates(for: merged)
             }
@@ -748,6 +748,11 @@ final class WorkoutStore {
         save()
     }
 
+    func restoreDefaultTemplates() {
+        templates = Self.mergeDefaultTemplates(existing: templates, for: exercises, forceRestore: true)
+        save()
+    }
+
     func duplicateTemplate(id: UUID) -> WorkoutTemplate? {
         guard let original = templates.first(where: { $0.id == id }) else { return nil }
         let copy = WorkoutTemplate(
@@ -873,102 +878,189 @@ final class WorkoutStore {
         var deletedExerciseIDs: Set<String>? = nil
     }
 
+    private struct DefaultRoutineItem {
+        let id: String
+        let keywords: [String]
+        let sets: Int
+    }
+
+    private struct DefaultRoutineSpec {
+        let name: String
+        let legacyNames: [String]
+        let notes: String
+        let items: [DefaultRoutineItem]
+    }
+
+    private static let defaultRoutineSpecs: [DefaultRoutineSpec] = [
+        DefaultRoutineSpec(
+            name: "Push Day - Chest, Shoulders & Triceps",
+            legacyNames: ["Push Day - Chest & Triceps"],
+            notes: "Heavy compound presses followed by shoulder and tricep isolation.",
+            items: [
+                DefaultRoutineItem(id: "bench-press-barbell", keywords: ["Bench Press (Barbell)", "Bench Press"], sets: 4),
+                DefaultRoutineItem(id: "incline-bench-press-dumbbell", keywords: ["Incline Bench Press (Dumbbell)", "Incline Dumbbell"], sets: 3),
+                DefaultRoutineItem(id: "overhead-press-barbell", keywords: ["Overhead Press (Barbell)", "Overhead Press"], sets: 3),
+                DefaultRoutineItem(id: "pec-deck-machine", keywords: ["Pec Deck (Machine)", "Chest Fly"], sets: 3),
+                DefaultRoutineItem(id: "lateral-raise-dumbbell", keywords: ["Lateral Raise (Dumbbell)", "Lateral Raise"], sets: 3),
+                DefaultRoutineItem(id: "tricep-pushdown-cable", keywords: ["Tricep Pushdown (Cable)", "Tricep Pushdown"], sets: 3),
+            ]
+        ),
+        DefaultRoutineSpec(
+            name: "Pull Day - Back & Biceps",
+            legacyNames: ["Pull Day - Back & Biceps"],
+            notes: "Vertical and horizontal pulls for width and thickness, finished with rear delts and arms.",
+            items: [
+                DefaultRoutineItem(id: "lat-pulldown-cable", keywords: ["Lat Pulldown (Cable)", "Lat Pulldown", "Pull-Up"], sets: 4),
+                DefaultRoutineItem(id: "bent-over-row-barbell", keywords: ["Bent Over Row (Barbell)", "Barbell Row"], sets: 4),
+                DefaultRoutineItem(id: "seated-cable-row", keywords: ["Seated Cable Row", "Cable Row"], sets: 3),
+                DefaultRoutineItem(id: "face-pull-cable", keywords: ["Face Pull (Cable)", "Face Pull"], sets: 3),
+                DefaultRoutineItem(id: "bicep-curl-dumbbell", keywords: ["Bicep Curl (Dumbbell)", "Dumbbell Curl"], sets: 3),
+                DefaultRoutineItem(id: "hammer-curl-dumbbell", keywords: ["Hammer Curl (Dumbbell)", "Hammer Curl"], sets: 3),
+            ]
+        ),
+        DefaultRoutineSpec(
+            name: "Leg Day - Quads, Posterior & Calves",
+            legacyNames: ["Leg Day - Quad & Posterior"],
+            notes: "Balanced lower-body strength across squats, hip hinges, and isolation.",
+            items: [
+                DefaultRoutineItem(id: "barbell-back-squat", keywords: ["Barbell Back Squat", "Back Squat", "Squat"], sets: 4),
+                DefaultRoutineItem(id: "romanian-deadlift-barbell", keywords: ["Romanian Deadlift (Barbell)", "Romanian Deadlift"], sets: 4),
+                DefaultRoutineItem(id: "leg-press-machine", keywords: ["Leg Press (Machine)", "Leg Press"], sets: 3),
+                DefaultRoutineItem(id: "lying-leg-curl-machine", keywords: ["Lying Leg Curl (Machine)", "Leg Curl"], sets: 3),
+                DefaultRoutineItem(id: "leg-extension-machine", keywords: ["Leg Extension (Machine)", "Leg Extension"], sets: 3),
+                DefaultRoutineItem(id: "calf-raise-standing", keywords: ["Calf Raise (Standing)", "Calf Raise"], sets: 4),
+            ]
+        ),
+        DefaultRoutineSpec(
+            name: "Upper Body Strength",
+            legacyNames: [],
+            notes: "Push-pull pairing for chest, back, shoulders, and arms in one session.",
+            items: [
+                DefaultRoutineItem(id: "bench-press-barbell", keywords: ["Bench Press (Barbell)", "Bench Press"], sets: 4),
+                DefaultRoutineItem(id: "bent-over-row-barbell", keywords: ["Bent Over Row (Barbell)", "Barbell Row"], sets: 4),
+                DefaultRoutineItem(id: "shoulder-press-dumbbell", keywords: ["Shoulder Press (Dumbbell)", "Shoulder Press"], sets: 3),
+                DefaultRoutineItem(id: "pull-up", keywords: ["Pull-Up", "Lat Pulldown (Cable)"], sets: 3),
+                DefaultRoutineItem(id: "ez-bar-bicep-curl", keywords: ["EZ Bar Bicep Curl", "Bicep Curl (Barbell)"], sets: 3),
+                DefaultRoutineItem(id: "overhead-tricep-extension-cable", keywords: ["Overhead Tricep Extension (Cable)", "Skull Crusher"], sets: 3),
+            ]
+        ),
+        DefaultRoutineSpec(
+            name: "Lower Body & Core",
+            legacyNames: [],
+            notes: "Posterior-chain focus with unilateral leg work and core stability.",
+            items: [
+                DefaultRoutineItem(id: "deadlift-barbell", keywords: ["Deadlift (Barbell)", "Deadlift"], sets: 3),
+                DefaultRoutineItem(id: "bulgarian-split-squat-dumbbell", keywords: ["Bulgarian Split Squat (Dumbbell)", "Bulgarian Split Squat"], sets: 3),
+                DefaultRoutineItem(id: "hip-thrust-barbell", keywords: ["Hip Thrust (Barbell)", "Hip Thrust"], sets: 3),
+                DefaultRoutineItem(id: "leg-extension-machine", keywords: ["Leg Extension (Machine)", "Leg Extension"], sets: 3),
+                DefaultRoutineItem(id: "calf-raise-seated", keywords: ["Calf Raise (Seated)", "Calf Raise"], sets: 3),
+                DefaultRoutineItem(id: "hanging-leg-raise", keywords: ["Hanging Leg Raise", "Cable Crunch", "Plank"], sets: 3),
+            ]
+        ),
+        DefaultRoutineSpec(
+            name: "Full Body Essentials",
+            legacyNames: ["Full Body Essentials"],
+            notes: "Complete head-to-toe compound session ideal for 3-day-a-week training.",
+            items: [
+                DefaultRoutineItem(id: "barbell-back-squat", keywords: ["Barbell Back Squat", "Squat"], sets: 3),
+                DefaultRoutineItem(id: "bench-press-dumbbell", keywords: ["Bench Press (Dumbbell)", "Bench Press"], sets: 3),
+                DefaultRoutineItem(id: "lat-pulldown-cable", keywords: ["Lat Pulldown (Cable)", "Lat Pulldown"], sets: 3),
+                DefaultRoutineItem(id: "romanian-deadlift-dumbbell", keywords: ["Romanian Deadlift (Dumbbell)", "Romanian Deadlift"], sets: 3),
+                DefaultRoutineItem(id: "lateral-raise-dumbbell", keywords: ["Lateral Raise (Dumbbell)", "Lateral Raise"], sets: 3),
+                DefaultRoutineItem(id: "cable-crunch", keywords: ["Cable Crunch", "Plank"], sets: 3),
+            ]
+        ),
+        DefaultRoutineSpec(
+            name: "Shoulders & Arms Hypertrophy",
+            legacyNames: [],
+            notes: "High-volume isolation work for delts, biceps, and triceps.",
+            items: [
+                DefaultRoutineItem(id: "arnold-press-dumbbell", keywords: ["Arnold Press (Dumbbell)", "Shoulder Press"], sets: 3),
+                DefaultRoutineItem(id: "lateral-raise-cable", keywords: ["Lateral Raise (Cable)", "Lateral Raise"], sets: 3),
+                DefaultRoutineItem(id: "rear-delt-fly-dumbbell", keywords: ["Rear Delt Fly (Dumbbell)", "Face Pull"], sets: 3),
+                DefaultRoutineItem(id: "incline-bicep-curl-dumbbell", keywords: ["Incline Bicep Curl (Dumbbell)", "Bicep Curl"], sets: 3),
+                DefaultRoutineItem(id: "skull-crusher-barbell", keywords: ["Skull Crusher (Barbell)", "Skull Crusher"], sets: 3),
+                DefaultRoutineItem(id: "hammer-curl-cable", keywords: ["Hammer Curl (Cable)", "Hammer Curl"], sets: 3),
+            ]
+        ),
+    ]
+
     static func defaultTemplates(for exercises: [Exercise]) -> [WorkoutTemplate] {
-        func pickExercise(_ keywords: [String]) -> Exercise? {
-            for kw in keywords {
-                if let ex = exercises.first(where: { $0.name.localizedCaseInsensitiveContains(kw) && !$0.archived }) {
+        let activeExercises = exercises.filter { !$0.archived }
+        let byID = Dictionary(activeExercises.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+
+        func pickExercise(for item: DefaultRoutineItem) -> Exercise? {
+            if let exact = byID[item.id] {
+                return exact
+            }
+            for kw in item.keywords {
+                if let ex = activeExercises.first(where: { $0.name.localizedCaseInsensitiveContains(kw) }) {
                     return ex
                 }
             }
             return nil
         }
 
-        func makeWorkoutExercise(keywords: [String], fallbackIndex: Int, position: Int, setsCount: Int = 3) -> WorkoutExercise? {
-            let ex = pickExercise(keywords) ?? (fallbackIndex < exercises.count ? exercises[fallbackIndex] : nil)
-            guard let ex else { return nil }
-            let sets = (0..<setsCount).map { LoggedSet(position: $0, kind: ex.kind) }
-            return WorkoutExercise(exerciseID: ex.id, position: position, plannedSets: setsCount, sets: sets)
+        return defaultRoutineSpecs.compactMap { spec in
+            let routineExercises: [WorkoutExercise] = spec.items.enumerated().compactMap { pos, item in
+                guard let ex = pickExercise(for: item) else { return nil }
+                let sets = (0..<item.sets).map { LoggedSet(position: $0, kind: ex.kind) }
+                return WorkoutExercise(exerciseID: ex.id, position: pos, plannedSets: item.sets, sets: sets)
+            }
+            guard !routineExercises.isEmpty else { return nil }
+            return WorkoutTemplate(name: spec.name, notes: spec.notes, exercises: routineExercises)
+        }
+    }
+
+    static func mergeDefaultTemplates(
+        existing: [WorkoutTemplate],
+        for exercises: [Exercise],
+        forceRestore: Bool = false
+    ) -> [WorkoutTemplate] {
+        let defaults = defaultTemplates(for: exercises)
+        let defaultByName = Dictionary(defaults.map { ($0.name.lowercased(), $0) }, uniquingKeysWith: { first, _ in first })
+        let legacyNames = Set(defaultRoutineSpecs.flatMap { $0.legacyNames }.map { $0.lowercased() })
+        let newOnlyNames = Set(defaultRoutineSpecs.filter { $0.legacyNames.isEmpty }.map { $0.name.lowercased() })
+
+        func matchingDefault(for templateName: String) -> WorkoutTemplate? {
+            let lower = templateName.lowercased()
+            if let direct = defaultByName[lower] { return direct }
+            if let spec = defaultRoutineSpecs.first(where: { $0.legacyNames.contains(where: { $0.lowercased() == lower }) }) {
+                return defaultByName[spec.name.lowercased()]
+            }
+            return nil
         }
 
-        var results: [WorkoutTemplate] = []
-
-        // 1. Push Day
-        var pushExercises: [WorkoutExercise] = []
-        if let b = makeWorkoutExercise(keywords: ["Barbell Bench Press", "Bench Press"], fallbackIndex: 0, position: 0) {
-            pushExercises.append(b)
-        }
-        if let inc = makeWorkoutExercise(keywords: ["Incline Dumbbell", "Incline Bench"], fallbackIndex: 1, position: 1) {
-            pushExercises.append(inc)
-        }
-        if let tri = makeWorkoutExercise(keywords: ["Triceps Pushdown", "Tricep Pushdown", "Tricep"], fallbackIndex: 2, position: 2) {
-            pushExercises.append(tri)
-        }
-        if !pushExercises.isEmpty {
-            results.append(WorkoutTemplate(
-                name: "Push Day - Chest & Triceps",
-                notes: "Focus on controlled eccentrics and full range of motion.",
-                exercises: pushExercises
-            ))
+        if forceRestore {
+            let customTemplates = existing.filter { matchingDefault(for: $0.name) == nil }
+            return defaults + customTemplates
         }
 
-        // 2. Pull Day
-        var pullExercises: [WorkoutExercise] = []
-        if let pull = makeWorkoutExercise(keywords: ["Lat Pulldown", "Pull up", "Row"], fallbackIndex: 3, position: 0) {
-            pullExercises.append(pull)
-        }
-        if let rdl = makeWorkoutExercise(keywords: ["Romanian Deadlift", "Deadlift"], fallbackIndex: 4, position: 1) {
-            pullExercises.append(rdl)
-        }
-        if let curl = makeWorkoutExercise(keywords: ["Bicep Curl", "Dumbbell Curl", "Barbell Curl"], fallbackIndex: 5, position: 2) {
-            pullExercises.append(curl)
-        }
-        if !pullExercises.isEmpty {
-            results.append(WorkoutTemplate(
-                name: "Pull Day - Back & Biceps",
-                notes: "Engage your lats and maintain neutral spine.",
-                exercises: pullExercises
-            ))
+        let hasAnyNewDefault = existing.contains { newOnlyNames.contains($0.name.lowercased()) }
+        let hasUntouchedLegacyDefault = existing.contains {
+            legacyNames.contains($0.name.lowercased()) && $0.exercises.count <= 3 && $0.lastUsedAt == nil
         }
 
-        // 3. Leg Day
-        var legExercises: [WorkoutExercise] = []
-        if let sq = makeWorkoutExercise(keywords: ["Barbell Squat", "Squat", "Leg Press"], fallbackIndex: 6, position: 0) {
-            legExercises.append(sq)
-        }
-        if let rdl2 = makeWorkoutExercise(keywords: ["Romanian Deadlift", "Lunge"], fallbackIndex: 7, position: 1) {
-            legExercises.append(rdl2)
-        }
-        if let calf = makeWorkoutExercise(keywords: ["Calf Raise", "Calf Press"], fallbackIndex: 8, position: 2) {
-            legExercises.append(calf)
-        }
-        if !legExercises.isEmpty {
-            results.append(WorkoutTemplate(
-                name: "Leg Day - Quad & Posterior",
-                notes: "Hit full depth on squats and pause at bottom stretch.",
-                exercises: legExercises
-            ))
+        if hasAnyNewDefault || !hasUntouchedLegacyDefault {
+            return existing
         }
 
-        // 4. Full Body
-        var fullExercises: [WorkoutExercise] = []
-        if let s = makeWorkoutExercise(keywords: ["Squat", "Leg Press"], fallbackIndex: 0, position: 0) {
-            fullExercises.append(s)
-        }
-        if let bp = makeWorkoutExercise(keywords: ["Bench Press"], fallbackIndex: 1, position: 1) {
-            fullExercises.append(bp)
-        }
-        if let lp = makeWorkoutExercise(keywords: ["Lat Pulldown", "Row"], fallbackIndex: 2, position: 2) {
-            fullExercises.append(lp)
-        }
-        if !fullExercises.isEmpty {
-            results.append(WorkoutTemplate(
-                name: "Full Body Essentials",
-                notes: "Balanced compound routine for full body stimulation.",
-                exercises: fullExercises
-            ))
+        var updated = existing.map { tpl -> WorkoutTemplate in
+            if legacyNames.contains(tpl.name.lowercased()),
+               tpl.exercises.count <= 3,
+               tpl.lastUsedAt == nil,
+               let replacement = matchingDefault(for: tpl.name) {
+                return replacement
+            }
+            return tpl
         }
 
-        return results
+        let existingNames = Set(updated.map { $0.name.lowercased() })
+        for def in defaults where !existingNames.contains(def.name.lowercased()) {
+            updated.append(def)
+        }
+
+        return updated
     }
 
     static func loadBundledExercises() -> [Exercise] {

@@ -193,7 +193,18 @@ struct WorkoutHomeScreen: View {
                             .foregroundStyle(IronSignalTheme.secondaryText(for: colorScheme))
                         
                         Spacer()
-                        
+
+                        Button {
+                            store.restoreDefaultTemplates()
+                        } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "arrow.counterclockwise")
+                                Text("Defaults")
+                            }
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(IronSignalTheme.secondaryText(for: colorScheme))
+                        }
+
                         Button {
                             showingNewTemplate = true
                         } label: {
