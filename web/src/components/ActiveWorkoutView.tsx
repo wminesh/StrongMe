@@ -34,9 +34,11 @@ export const ActiveWorkoutView: React.FC = () => {
     exercises,
     workouts,
     weightUnit,
+    rpeEnabled,
     now,
     restSecondsRemaining,
     restIsPaused,
+    defaultRestSeconds,
     lastDeletedExercise,
     setIsMinimized,
     setWeightUnit,
@@ -54,6 +56,7 @@ export const ActiveWorkoutView: React.FC = () => {
     toggleSetComplete,
     toggleSetWarmup,
     applyLastSessionToExercise,
+    startRestTimer,
     addRestSeconds,
     togglePauseRestTimer,
     skipRestTimer,
@@ -123,12 +126,31 @@ export const ActiveWorkoutView: React.FC = () => {
             </span>
           </div>
 
-          <button
-            onClick={() => setWeightUnit(weightUnit === 'kg' ? 'lb' : 'kg')}
-            className="rounded-md bg-[var(--subtle)] px-2 py-0.5 text-[11px] font-bold uppercase text-[var(--text)]"
-          >
-            {weightUnit}
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => startRestTimer(defaultRestSeconds)}
+              className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-bold transition ${
+                restSecondsRemaining > 0 || restIsPaused
+                  ? 'bg-[var(--cool-cyan)]/15 text-[var(--cool-cyan)]'
+                  : 'bg-[var(--subtle)] text-[var(--secondary)] hover:text-[var(--text)]'
+              }`}
+              title="Start rest timer"
+            >
+              <Hourglass className="h-3 w-3" />
+              <span className="tabular-nums">
+                {restSecondsRemaining > 0 || restIsPaused
+                  ? formatDurationClock(restSecondsRemaining)
+                  : `${defaultRestSeconds}s`}
+              </span>
+            </button>
+
+            <button
+              onClick={() => setWeightUnit(weightUnit === 'kg' ? 'lb' : 'kg')}
+              className="rounded-md bg-[var(--subtle)] px-2 py-0.5 text-[11px] font-bold uppercase text-[var(--text)]"
+            >
+              {weightUnit}
+            </button>
+          </div>
         </div>
 
         {/* Progress Bar */}
@@ -163,6 +185,13 @@ export const ActiveWorkoutView: React.FC = () => {
                 const bestLast = lastSets?.find((s) => s.completed) ?? lastSets?.[0];
                 const isSingleInput =
                   !fields.hasWeight && !fields.hasReps && !fields.hasDistance && fields.hasDuration;
+                const setGridCols = rpeEnabled
+                  ? isSingleInput
+                    ? 'grid-cols-[28px_52px_1fr_54px_68px]'
+                    : 'grid-cols-[28px_52px_1fr_1fr_54px_68px]'
+                  : isSingleInput
+                    ? 'grid-cols-[28px_60px_1fr_72px]'
+                    : 'grid-cols-[28px_60px_1fr_1fr_72px]';
                 const weightColLabel =
                   fields.weightMode === 'added'
                     ? `+${cardUnit}`
@@ -244,11 +273,7 @@ export const ActiveWorkoutView: React.FC = () => {
 
                     {/* Set Table Header */}
                     <div
-                      className={`mt-3 grid ${
-                        isSingleInput
-                          ? 'grid-cols-[28px_60px_1fr_72px]'
-                          : 'grid-cols-[28px_60px_1fr_1fr_72px]'
-                      } items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[var(--secondary)]`}
+                      className={`mt-3 grid ${setGridCols} items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[var(--secondary)]`}
                     >
                       <span className="text-center">Set</span>
                       <span>Prev</span>
@@ -258,6 +283,7 @@ export const ActiveWorkoutView: React.FC = () => {
                       {fields.hasDistance && <span className="text-center">km</span>}
                       {fields.hasReps && <span className="text-center">Reps</span>}
                       {fields.hasDuration && <span className="text-center">Sec</span>}
+                      {rpeEnabled && <span className="text-center">RPE</span>}
                       <span />
                     </div>
 
@@ -272,11 +298,7 @@ export const ActiveWorkoutView: React.FC = () => {
                         return (
                           <div
                             key={s.id}
-                            className={`grid ${
-                              isSingleInput
-                                ? 'grid-cols-[28px_60px_1fr_72px]'
-                                : 'grid-cols-[28px_60px_1fr_1fr_72px]'
-                            } items-center gap-2 rounded-xl px-1 py-1 transition ${
+                            className={`grid ${setGridCols} items-center gap-2 rounded-xl px-1 py-1 transition ${
                               s.completed ? 'bg-[#0dd966]/15' : ''
                             }`}
                           >
@@ -357,6 +379,25 @@ export const ActiveWorkoutView: React.FC = () => {
                                 }}
                                 className="w-full rounded-lg bg-[var(--input)] py-2 text-center tabular-nums text-sm font-bold text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[#ff591f]"
                               />
+                            )}
+
+                            {rpeEnabled && (
+                              <select
+                                aria-label="RPE"
+                                value={s.rpe ?? ''}
+                                onChange={(e) => {
+                                  const val = e.target.value === '' ? null : Number(e.target.value);
+                                  updateSet(wEx.id, s.id, { rpe: val });
+                                }}
+                                className="w-full rounded-lg bg-[var(--input)] py-2 text-center tabular-nums text-sm font-bold text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[#ff591f]"
+                              >
+                                <option value="">—</option>
+                                {[5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10].map((val) => (
+                                  <option key={val} value={val}>
+                                    {val}
+                                  </option>
+                                ))}
+                              </select>
                             )}
 
                             <div className="flex items-center justify-end gap-1">

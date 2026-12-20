@@ -926,7 +926,10 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const toggleSetComplete = useCallback(
     (workoutExerciseId: string, setId: string) => {
-      let shouldStartRest = false;
+      const targetEx = snapshot.activeWorkout?.exercises.find((e) => e.id === workoutExerciseId);
+      const targetSet = targetEx?.sets.find((s) => s.id === setId);
+      const shouldStartRest = Boolean(targetSet && !targetSet.completed && !targetSet.isWarmup);
+
       updateSnapshot((prev) => {
         if (!prev.activeWorkout) return prev;
         return {
@@ -937,12 +940,9 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
               if (wEx.id !== workoutExerciseId) return wEx;
               return {
                 ...wEx,
-                sets: wEx.sets.map((s) => {
-                  if (s.id !== setId) return s;
-                  const nextCompleted = !s.completed;
-                  if (nextCompleted && !s.isWarmup) shouldStartRest = true;
-                  return { ...s, completed: nextCompleted };
-                }),
+                sets: wEx.sets.map((s) =>
+                  s.id === setId ? { ...s, completed: !s.completed } : s
+                ),
               };
             }),
           },
@@ -950,7 +950,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       });
       if (shouldStartRest) startRestTimer();
     },
-    [updateSnapshot, startRestTimer]
+    [snapshot.activeWorkout, updateSnapshot, startRestTimer]
   );
 
   const toggleSetWarmup = useCallback(
@@ -1002,6 +1002,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
             reps: ref.reps ?? s.reps,
             distance: ref.distance ?? s.distance,
             duration: ref.duration ?? s.duration,
+            rpe: ref.rpe ?? s.rpe,
             isUserEdited: true,
           };
         });

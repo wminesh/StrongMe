@@ -8,13 +8,20 @@ export const ExerciseDetailModal: React.FC<{
   exercise: Exercise;
   onClose: () => void;
 }> = ({ exercise, onClose }) => {
-  const { workouts, weightUnit, favoriteExerciseIDs, toggleFavoriteExercise, toggleArchiveExercise } =
-    useWorkoutStore();
-  const isFav = favoriteExerciseIDs.includes(exercise.id);
+  const {
+    exercises,
+    workouts,
+    weightUnit,
+    favoriteExerciseIDs,
+    toggleFavoriteExercise,
+    toggleArchiveExercise,
+  } = useWorkoutStore();
+  const currentExercise = exercises.find((e) => e.id === exercise.id) ?? exercise;
+  const isFav = favoriteExerciseIDs.includes(currentExercise.id);
 
   const history = workouts
     .map((w) => {
-      const match = w.exercises.find((e) => e.exerciseID === exercise.id);
+      const match = w.exercises.find((e) => e.exerciseID === currentExercise.id);
       if (!match) return null;
       return { workout: w, sets: match.sets.filter((s) => s.completed) };
     })
@@ -26,14 +33,21 @@ export const ExerciseDetailModal: React.FC<{
       <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-[var(--card-border)] bg-[var(--card)] p-5 sm:rounded-3xl">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <h2 className="text-xl font-bold text-[var(--text)]">{exercise.name}</h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-xl font-bold text-[var(--text)]">{currentExercise.name}</h2>
+              {currentExercise.archived && (
+                <span className="rounded-full bg-[var(--subtle)] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[var(--secondary)]">
+                  Archived
+                </span>
+              )}
+            </div>
             <p className="mt-0.5 text-sm text-[var(--secondary)]">
-              {exercise.muscleGroup} · {exercise.equipment} · {exercise.kind}
+              {currentExercise.muscleGroup} · {currentExercise.equipment} · {currentExercise.kind}
             </p>
           </div>
           <div className="flex items-center gap-1.5">
             <button
-              onClick={() => toggleFavoriteExercise(exercise.id)}
+              onClick={() => toggleFavoriteExercise(currentExercise.id)}
               className={`rounded-full bg-[var(--subtle)] p-2 transition ${
                 isFav ? 'text-[var(--record-gold-text)]' : 'text-[var(--secondary)] hover:text-[var(--record-gold-text)]'
               }`}
@@ -50,9 +64,9 @@ export const ExerciseDetailModal: React.FC<{
           </div>
         </div>
 
-        {exercise.secondaryMuscles && exercise.secondaryMuscles.length > 0 && (
+        {currentExercise.secondaryMuscles && currentExercise.secondaryMuscles.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-1.5">
-            {exercise.secondaryMuscles.map((m) => (
+            {currentExercise.secondaryMuscles.map((m) => (
               <span
                 key={m}
                 className="rounded-full bg-[var(--subtle)] px-2.5 py-0.5 text-xs text-[var(--secondary)]"
@@ -63,13 +77,13 @@ export const ExerciseDetailModal: React.FC<{
           </div>
         )}
 
-        {exercise.instructions && exercise.instructions.length > 0 && (
+        {currentExercise.instructions && currentExercise.instructions.length > 0 && (
           <div className="mt-5">
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--secondary)]">
               Instructions
             </h3>
             <ol className="space-y-2 text-sm text-[var(--text)]">
-              {exercise.instructions.map((step, i) => (
+              {currentExercise.instructions.map((step, i) => (
                 <li key={i} className="flex gap-2.5">
                   <span className="tabular-nums font-bold text-[#ff591f]">{i + 1}.</span>
                   <span>{step}</span>
@@ -106,7 +120,7 @@ export const ExerciseDetailModal: React.FC<{
                         key={s.id}
                         className="tabular-nums rounded-md bg-[var(--card)] px-2 py-0.5 text-xs text-[var(--cool-cyan)]"
                       >
-                        #{idx + 1}: {formatSetFull(s, weightUnit, exercise.kind)}
+                        #{idx + 1}: {formatSetFull(s, weightUnit, currentExercise.kind)}
                       </span>
                     ))}
                   </div>
@@ -118,10 +132,10 @@ export const ExerciseDetailModal: React.FC<{
 
         <div className="mt-5 flex justify-end">
           <button
-            onClick={() => toggleArchiveExercise(exercise.id)}
+            onClick={() => toggleArchiveExercise(currentExercise.id)}
             className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--subtle)] px-3.5 py-2 text-xs font-semibold text-[var(--secondary)] hover:text-[var(--text)]"
           >
-            {exercise.archived ? (
+            {currentExercise.archived ? (
               <>
                 <RotateCcw className="h-3.5 w-3.5" /> Restore Exercise
               </>

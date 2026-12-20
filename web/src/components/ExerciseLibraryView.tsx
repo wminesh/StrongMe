@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Plus, Info, Check, X, Star } from 'lucide-react';
+import { Search, Plus, Info, Check, X, Star, Archive } from 'lucide-react';
 import type { Exercise, ExerciseKind } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { formatSetFull, getLastSessionSets } from '../utils/workoutLogic';
@@ -32,6 +32,7 @@ export const ExerciseLibraryView: React.FC<{
   const [muscleFilter, setMuscleFilter] = useState('All');
   const [equipmentFilter, setEquipmentFilter] = useState('All');
   const [starredOnly, setStarredOnly] = useState(false);
+  const [showArchived, setShowArchived] = useState(false);
   const [detailEx, setDetailEx] = useState<Exercise | null>(null);
   const [showNewModal, setShowNewModal] = useState(false);
 
@@ -52,10 +53,14 @@ export const ExerciseLibraryView: React.FC<{
   }, [exercises]);
 
   const favSet = useMemo(() => new Set(favoriteExerciseIDs), [favoriteExerciseIDs]);
+  const archivedCount = useMemo(
+    () => exercises.filter((e) => e.archived).length,
+    [exercises]
+  );
 
   const grouped = useMemo(() => {
     const filtered = exercises
-      .filter((e) => !e.archived)
+      .filter((e) => (!selectionMode && showArchived ? !!e.archived : !e.archived))
       .filter((e) => !starredOnly || favSet.has(e.id))
       .filter((e) => muscleFilter === 'All' || e.muscleGroup === muscleFilter)
       .filter((e) => equipmentFilter === 'All' || e.equipment === equipmentFilter)
@@ -70,7 +75,7 @@ export const ExerciseLibraryView: React.FC<{
       map.set(letter, arr);
     }
     return Array.from(map.entries());
-  }, [exercises, search, muscleFilter, equipmentFilter, starredOnly, favSet]);
+  }, [exercises, search, muscleFilter, equipmentFilter, starredOnly, showArchived, selectionMode, favSet]);
 
   const handleCreateCustom = (e: React.FormEvent) => {
     e.preventDefault();
@@ -164,6 +169,21 @@ export const ExerciseLibraryView: React.FC<{
           <Star className={`h-3.5 w-3.5 ${starredOnly ? 'fill-[#ffcc1a]' : ''}`} />
           <span>Starred</span>
         </button>
+
+        {!selectionMode && (archivedCount > 0 || showArchived) && (
+          <button
+            type="button"
+            onClick={() => setShowArchived((v) => !v)}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+              showArchived
+                ? 'border-[#ff591f] bg-[#ff591f]/15 text-[#ff591f]'
+                : 'border-[var(--card-border)] bg-[var(--card)] text-[var(--secondary)]'
+            }`}
+          >
+            <Archive className="h-3.5 w-3.5" />
+            <span>Archived ({archivedCount})</span>
+          </button>
+        )}
       </div>
 
       {/* Grouped List */}
