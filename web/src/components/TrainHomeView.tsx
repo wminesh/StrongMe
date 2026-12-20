@@ -397,9 +397,15 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
 
       {/* Body Map Modal */}
       {showBodyMapModal && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4">
-          <div className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-t-3xl border border-[var(--card-border)] bg-[var(--bg)] p-5 sm:rounded-3xl">
-            <div className="mb-4 flex items-center justify-between">
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4"
+          onClick={() => setShowBodyMapModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-[var(--card-border)] bg-[var(--bg)] sm:rounded-3xl"
+          >
+            <div className="flex shrink-0 items-center justify-between border-b border-[var(--card-border)] px-5 py-4">
               <div>
                 <h2 className="text-xl font-extrabold">Body Map & Coach</h2>
                 <p className="text-xs text-[var(--secondary)]">
@@ -407,13 +413,17 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
                 </p>
               </div>
               <button
+                type="button"
                 onClick={() => setShowBodyMapModal(false)}
-                className="rounded-full bg-[var(--subtle)] p-2 text-[var(--secondary)]"
+                aria-label="Close Body Map & Coach"
+                className="rounded-full bg-[var(--subtle)] p-2 text-[var(--secondary)] transition hover:text-[var(--text)]"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <BodyMapView onStarted={() => setShowBodyMapModal(false)} />
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-5">
+              <BodyMapView onStarted={() => setShowBodyMapModal(false)} />
+            </div>
           </div>
         </div>
       )}
