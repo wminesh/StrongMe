@@ -18,6 +18,7 @@ import {
 import { MALE_BACK_PATHS, MALE_FRONT_PATHS } from '../data/bodyPaths';
 import {
   ALL_MUSCLE_REGIONS,
+  type EquipmentFilter,
   type Exercise,
   type MuscleRegion,
   type ReadinessLevel,
@@ -59,24 +60,13 @@ const READINESS_LEVELS: { level: ReadinessLevel; desc: string }[] = [
 ];
 
 const SPLITS: WorkoutSplitShortcut[] = ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'Full body'];
-const GYM_EQUIPMENT_OPTIONS = [
-  'Barbell',
-  'Dumbbell',
-  'Cable',
-  'Machine',
-  'Bodyweight',
-  'Kettlebell',
-  'Other',
-];
+const EQUIPMENT: EquipmentFilter[] = ['All', 'Barbell', 'Dumbbell', 'Cable', 'Machine', 'Bodyweight'];
 
 export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted }) => {
   const {
     workouts,
     exercises,
-    availableEquipment,
     favoriteExerciseIDs,
-    setAvailableEquipment,
-    toggleAvailableEquipment,
     startWorkoutWithExercises,
     createTemplate,
   } = useWorkoutStore();
@@ -84,6 +74,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
   const [selectedRegions, setSelectedRegions] = useState<MuscleRegion[]>([]);
   const [inspectedRegion, setInspectedRegion] = useState<MuscleRegion | null>(null);
   const [readiness, setReadiness] = useState<ReadinessLevel>('Okay');
+  const [equipment, setEquipment] = useState<EquipmentFilter>('All');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [includeWarmup, setIncludeWarmup] = useState(true);
   const [duration, setDuration] = useState<number>(45);
@@ -127,7 +118,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
     const plan = generateRecommendedWorkout({
       targetRegions: selectedRegions,
       readiness,
-      availableEquipment,
+      equipmentFilter: equipment,
       favoriteExerciseIDs,
       favoritesOnly,
       recovery,
@@ -596,98 +587,68 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
         )}
       </div>
 
-      {/* Readiness */}
-      <div>
-        <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--secondary)]">
-          Readiness
-        </label>
-        <select
-          value={readiness}
-          onChange={(e) => setReadiness(e.target.value as ReadinessLevel)}
-          className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--text)]"
-        >
-          {READINESS_LEVELS.map((r) => (
-            <option key={r.level} value={r.level}>
-              {r.level} ({r.desc})
-            </option>
-          ))}
-        </select>
+      {/* Readiness & Equipment */}
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--secondary)]">
+            Readiness
+          </label>
+          <select
+            value={readiness}
+            onChange={(e) => setReadiness(e.target.value as ReadinessLevel)}
+            className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--text)]"
+          >
+            {READINESS_LEVELS.map((r) => (
+              <option key={r.level} value={r.level}>
+                {r.level} ({r.desc})
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--secondary)]">
+            Equipment
+          </label>
+          <select
+            value={equipment}
+            onChange={(e) => setEquipment(e.target.value as EquipmentFilter)}
+            className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--text)]"
+          >
+            {EQUIPMENT.map((eq) => (
+              <option key={eq} value={eq}>
+                {eq}
+              </option>
+            ))}
+          </select>
+        </div>
       </div>
 
-      {/* My Gym Equipment (Saved) */}
-      <div>
-        <div className="mb-1.5 flex items-center justify-between">
-          <span className="text-xs font-semibold uppercase tracking-wider text-[var(--secondary)]">
-            My Gym Equipment ({availableEquipment.length === 0 ? 'All' : availableEquipment.length})
+      {/* Starred Gym Machines / Exercises */}
+      <div className="flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2.5">
+        <div className="flex items-center gap-2 text-xs">
+          <Star className="h-3.5 w-3.5 fill-[#ffcc1a] text-[var(--record-gold-text)]" />
+          <span>
+            {favoriteExerciseIDs.length > 0
+              ? `Prioritizing ${favoriteExerciseIDs.length} starred ${
+                  favoriteExerciseIDs.length === 1 ? 'exercise' : 'exercises'
+                }`
+              : 'Star your gym machines in Exercises to prioritize them'}
           </span>
-          {availableEquipment.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setAvailableEquipment([])}
-              className="text-xs font-medium text-[#ff591f]"
-            >
-              Use All
-            </button>
-          )}
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        {favoriteExerciseIDs.length > 0 && (
           <button
             type="button"
-            onClick={() => setAvailableEquipment([])}
-            className={`rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
-              availableEquipment.length === 0
-                ? 'bg-[#00e0f2] text-black font-bold'
-                : 'bg-[var(--subtle)] text-[var(--secondary)] hover:text-[var(--text)]'
+            onClick={() => setFavoritesOnly((v) => !v)}
+            className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
+              favoritesOnly
+                ? 'bg-[#ffcc1a] text-black'
+                : 'bg-[var(--subtle)] text-[var(--secondary)]'
             }`}
           >
-            All
+            {favoritesOnly ? 'Starred Only' : 'Prioritize'}
           </button>
-          {GYM_EQUIPMENT_OPTIONS.map((eq) => {
-            const active = availableEquipment.includes(eq);
-            return (
-              <button
-                key={eq}
-                type="button"
-                onClick={() => toggleAvailableEquipment(eq)}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
-                  active
-                    ? 'bg-[#00e0f2] text-black font-bold'
-                    : 'bg-[var(--subtle)] text-[var(--secondary)] hover:text-[var(--text)]'
-                }`}
-              >
-                {active && <Check className="h-3 w-3" />}
-                {eq}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Favorite / Starred Machines Preference */}
-        <div className="mt-2.5 flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2">
-          <div className="flex items-center gap-2 text-xs">
-            <Star className="h-3.5 w-3.5 fill-[#ffcc1a] text-[var(--record-gold-text)]" />
-            <span>
-              {favoriteExerciseIDs.length > 0
-                ? `Prioritizing ${favoriteExerciseIDs.length} starred ${
-                    favoriteExerciseIDs.length === 1 ? 'exercise' : 'exercises'
-                  }`
-                : 'Star your gym machines in Exercises to prioritize them'}
-            </span>
-          </div>
-          {favoriteExerciseIDs.length > 0 && (
-            <button
-              type="button"
-              onClick={() => setFavoritesOnly((v) => !v)}
-              className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
-                favoritesOnly
-                  ? 'bg-[#ffcc1a] text-black'
-                  : 'bg-[var(--subtle)] text-[var(--secondary)]'
-              }`}
-            >
-              {favoritesOnly ? 'Starred Only' : 'Prioritize'}
-            </button>
-          )}
-        </div>
+        )}
       </div>
 
       {/* Include Warm-Up toggle */}

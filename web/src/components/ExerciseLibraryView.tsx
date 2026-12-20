@@ -24,7 +24,6 @@ export const ExerciseLibraryView: React.FC<{
     exercises,
     workouts,
     weightUnit,
-    availableEquipment,
     favoriteExerciseIDs,
     toggleFavoriteExercise,
     addCustomExercise,
@@ -33,7 +32,6 @@ export const ExerciseLibraryView: React.FC<{
   const [muscleFilter, setMuscleFilter] = useState('All');
   const [equipmentFilter, setEquipmentFilter] = useState('All');
   const [starredOnly, setStarredOnly] = useState(false);
-  const [myGymOnly, setMyGymOnly] = useState(false);
   const [detailEx, setDetailEx] = useState<Exercise | null>(null);
   const [showNewModal, setShowNewModal] = useState(false);
 
@@ -54,16 +52,11 @@ export const ExerciseLibraryView: React.FC<{
   }, [exercises]);
 
   const favSet = useMemo(() => new Set(favoriteExerciseIDs), [favoriteExerciseIDs]);
-  const gymEqSet = useMemo(
-    () => new Set(availableEquipment.map((eq) => eq.toLowerCase())),
-    [availableEquipment]
-  );
 
   const grouped = useMemo(() => {
     const filtered = exercises
       .filter((e) => !e.archived)
       .filter((e) => !starredOnly || favSet.has(e.id))
-      .filter((e) => !myGymOnly || gymEqSet.size === 0 || gymEqSet.has(e.equipment.toLowerCase()))
       .filter((e) => muscleFilter === 'All' || e.muscleGroup === muscleFilter)
       .filter((e) => equipmentFilter === 'All' || e.equipment === equipmentFilter)
       .filter((e) => matchesExerciseQuery(e, search))
@@ -77,7 +70,7 @@ export const ExerciseLibraryView: React.FC<{
       map.set(letter, arr);
     }
     return Array.from(map.entries());
-  }, [exercises, search, muscleFilter, equipmentFilter, starredOnly, myGymOnly, favSet, gymEqSet]);
+  }, [exercises, search, muscleFilter, equipmentFilter, starredOnly, favSet]);
 
   const handleCreateCustom = (e: React.FormEvent) => {
     e.preventDefault();
@@ -171,20 +164,6 @@ export const ExerciseLibraryView: React.FC<{
           <Star className={`h-3.5 w-3.5 ${starredOnly ? 'fill-[#ffcc1a]' : ''}`} />
           <span>Starred</span>
         </button>
-
-        {availableEquipment.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setMyGymOnly((v) => !v)}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
-              myGymOnly
-                ? 'border-[var(--cool-cyan)] bg-[var(--cool-cyan)]/15 text-[var(--cool-cyan)]'
-                : 'border-[var(--card-border)] bg-[var(--card)] text-[var(--secondary)]'
-            }`}
-          >
-            <span>My Gym ({availableEquipment.length})</span>
-          </button>
-        )}
       </div>
 
       {/* Grouped List */}
