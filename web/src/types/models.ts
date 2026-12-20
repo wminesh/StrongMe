@@ -10,8 +10,6 @@ export type WeightUnit = 'kg' | 'lb';
 
 export type AppThemeMode = 'Dark' | 'Light' | 'System';
 
-export type ActiveWorkoutViewMode = 'Deck' | 'List';
-
 export interface Exercise {
   id: string;
   name: string;
@@ -136,8 +134,6 @@ export interface StoreSnapshot {
   defaultRestSeconds: number;
   restEndsAt: string | null;
   themeMode: AppThemeMode;
-  viewMode: ActiveWorkoutViewMode;
-  deckCurrentIndex: number;
   deletedExerciseIDs: string[];
   updatedAt?: string;
 }

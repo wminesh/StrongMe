@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
 import type { User } from '@supabase/supabase-js';
 import type {
-  ActiveWorkoutViewMode,
   AppThemeMode,
   Exercise,
   LoggedSet,
@@ -24,7 +23,6 @@ interface WorkoutContextValue {
   workouts: Workout[];
   templates: WorkoutTemplate[];
   activeWorkout: Workout | null;
-  viewMode: ActiveWorkoutViewMode;
   isMinimized: boolean;
   themeMode: AppThemeMode;
   weightUnit: WeightUnit;
@@ -33,7 +31,6 @@ interface WorkoutContextValue {
   restEndsAt: string | null;
   restIsPaused: boolean;
   restSecondsRemaining: number;
-  deckCurrentIndex: number;
   showSavedSummary: Workout | null;
   lastDeletedExercise: WorkoutExercise | null;
   now: number;
@@ -47,13 +44,11 @@ interface WorkoutContextValue {
   refreshAuth: () => void;
 
   // Actions
-  setViewMode: (mode: ActiveWorkoutViewMode) => void;
   setIsMinimized: (min: boolean) => void;
   setThemeMode: (mode: AppThemeMode) => void;
   setWeightUnit: (unit: WeightUnit) => void;
   setRpeEnabled: (enabled: boolean) => void;
   setDefaultRestSeconds: (sec: number) => void;
-  setDeckCurrentIndex: (idx: number) => void;
   setShowSavedSummary: (w: Workout | null) => void;
 
   startEmptyWorkout: (name?: string) => void;
@@ -138,8 +133,6 @@ function loadInitialSnapshot(): StoreSnapshot {
         defaultRestSeconds: parsed.defaultRestSeconds ?? 90,
         restEndsAt: parsed.restEndsAt ?? null,
         themeMode: parsed.themeMode ?? 'Dark',
-        viewMode: parsed.viewMode ?? 'List',
-        deckCurrentIndex: parsed.deckCurrentIndex ?? 0,
         deletedExerciseIDs: parsed.deletedExerciseIDs ?? [],
         updatedAt: parsed.updatedAt ?? new Date().toISOString(),
       };
@@ -158,8 +151,6 @@ function loadInitialSnapshot(): StoreSnapshot {
     defaultRestSeconds: 90,
     restEndsAt: null,
     themeMode: 'Dark',
-    viewMode: 'List',
-    deckCurrentIndex: 0,
     deletedExerciseIDs: [],
     updatedAt: new Date().toISOString(),
   };
@@ -380,7 +371,6 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setIsMinimized(false);
       updateSnapshot((prev) => ({
         ...prev,
-        deckCurrentIndex: 0,
         activeWorkout: {
           id: crypto.randomUUID(),
           name,
@@ -411,7 +401,6 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }));
       updateSnapshot((prev) => ({
         ...prev,
-        deckCurrentIndex: 0,
         activeWorkout: {
           id: crypto.randomUUID(),
           name: template.name,
@@ -445,7 +434,6 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }));
       updateSnapshot((prev) => ({
         ...prev,
-        deckCurrentIndex: 0,
         activeWorkout: {
           id: crypto.randomUUID(),
           name: workout.name || 'Copied Workout',
@@ -463,7 +451,6 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setIsMinimized(false);
       updateSnapshot((prev) => ({
         ...prev,
-        deckCurrentIndex: 0,
         activeWorkout: {
           id: crypto.randomUUID(),
           name,
@@ -502,7 +489,6 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ...prev,
         activeWorkout: null,
         restEndsAt: null,
-        deckCurrentIndex: 0,
         workouts: [finished, ...prev.workouts],
       };
     });
@@ -516,7 +502,6 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       ...prev,
       activeWorkout: null,
       restEndsAt: null,
-      deckCurrentIndex: 0,
     }));
   }, [updateSnapshot]);
 
@@ -915,7 +900,6 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     workouts: snapshot.workouts,
     templates: snapshot.templates,
     activeWorkout: snapshot.activeWorkout,
-    viewMode: snapshot.viewMode,
     isMinimized,
     themeMode: snapshot.themeMode,
     weightUnit: snapshot.weightUnit,
@@ -924,7 +908,6 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     restEndsAt: snapshot.restEndsAt,
     restIsPaused,
     restSecondsRemaining,
-    deckCurrentIndex: snapshot.deckCurrentIndex,
     showSavedSummary,
     lastDeletedExercise,
     now,
@@ -939,15 +922,12 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
     },
     refreshAuth: () => setAuthVersion((v) => v + 1),
-    setViewMode: (viewMode) => updateSnapshot((p) => ({ ...p, viewMode })),
     setIsMinimized,
     setThemeMode: (themeMode) => updateSnapshot((p) => ({ ...p, themeMode })),
     setWeightUnit: (weightUnit) => updateSnapshot((p) => ({ ...p, weightUnit })),
     setRpeEnabled: (rpeEnabled) => updateSnapshot((p) => ({ ...p, rpeEnabled })),
     setDefaultRestSeconds: (defaultRestSeconds) =>
       updateSnapshot((p) => ({ ...p, defaultRestSeconds })),
-    setDeckCurrentIndex: (deckCurrentIndex) =>
-      updateSnapshot((p) => ({ ...p, deckCurrentIndex })),
     setShowSavedSummary,
     startEmptyWorkout,
     startWorkoutFromTemplate,
