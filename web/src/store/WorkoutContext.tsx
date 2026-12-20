@@ -93,30 +93,40 @@ interface WorkoutContextValue {
 
 const WorkoutContext = createContext<WorkoutContextValue | null>(null);
 
+function mergeWithDefaultExercises(
+  savedExercises: Exercise[] | undefined,
+  deletedExerciseIDs: string[] | undefined
+): Exercise[] {
+  const defaultExercises = loadDefaultExercises();
+  const deletedIDs = new Set(deletedExerciseIDs ?? []);
+  const mergedExercises = defaultExercises.filter(
+    (e) => !deletedIDs.has(e.id) && !deletedIDs.has(e.name.toLowerCase())
+  );
+  const builtInIds = new Set(mergedExercises.map((e) => e.id));
+  const builtInNames = new Set(mergedExercises.map((e) => e.name.toLowerCase()));
+
+  for (const savedEx of savedExercises ?? []) {
+    if (deletedIDs.has(savedEx.id) || deletedIDs.has(savedEx.name.toLowerCase())) continue;
+    if (savedEx.isCustom && !builtInIds.has(savedEx.id) && !builtInNames.has(savedEx.name.toLowerCase())) {
+      mergedExercises.push(savedEx);
+    } else {
+      const match = mergedExercises.find(
+        (m) => m.id === savedEx.id || m.name.toLowerCase() === savedEx.name.toLowerCase()
+      );
+      if (match && savedEx.archived) match.archived = true;
+    }
+  }
+
+  return mergedExercises;
+}
+
 function loadInitialSnapshot(): StoreSnapshot {
   const defaultExercises = loadDefaultExercises();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<StoreSnapshot>;
-      const deletedIDs = new Set(parsed.deletedExerciseIDs ?? []);
-      const mergedExercises = defaultExercises.filter(
-        (e) => !deletedIDs.has(e.id) && !deletedIDs.has(e.name.toLowerCase())
-      );
-      const builtInIds = new Set(mergedExercises.map((e) => e.id));
-      const builtInNames = new Set(mergedExercises.map((e) => e.name.toLowerCase()));
-
-      for (const savedEx of parsed.exercises ?? []) {
-        if (deletedIDs.has(savedEx.id) || deletedIDs.has(savedEx.name.toLowerCase())) continue;
-        if (savedEx.isCustom && !builtInIds.has(savedEx.id) && !builtInNames.has(savedEx.name.toLowerCase())) {
-          mergedExercises.push(savedEx);
-        } else {
-          const match = mergedExercises.find(
-            (m) => m.id === savedEx.id || m.name.toLowerCase() === savedEx.name.toLowerCase()
-          );
-          if (match && savedEx.archived) match.archived = true;
-        }
-      }
+      const mergedExercises = mergeWithDefaultExercises(parsed.exercises, parsed.deletedExerciseIDs);
 
       return {
         exercises: mergedExercises,
@@ -130,7 +140,7 @@ function loadInitialSnapshot(): StoreSnapshot {
         themeMode: parsed.themeMode ?? 'Dark',
         viewMode: parsed.viewMode ?? 'List',
         deckCurrentIndex: parsed.deckCurrentIndex ?? 0,
-        deletedExerciseIDs: Array.from(deletedIDs),
+        deletedExerciseIDs: parsed.deletedExerciseIDs ?? [],
         updatedAt: parsed.updatedAt ?? new Date().toISOString(),
       };
     }
@@ -223,7 +233,10 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
           setSnapshot((prev) => ({
             ...prev,
             ...cloudSnap,
-            exercises: cloudSnap.exercises?.length ? cloudSnap.exercises : prev.exercises,
+            exercises: mergeWithDefaultExercises(
+              cloudSnap.exercises,
+              cloudSnap.deletedExerciseIDs ?? prev.deletedExerciseIDs
+            ),
           }));
         }
       }
