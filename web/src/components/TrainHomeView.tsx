@@ -2,8 +2,6 @@ import React, { useMemo, useState } from 'react';
 import {
   Play,
   Copy,
-  Clock,
-  Dumbbell,
   ChevronRight,
   Sparkles,
   Trash2,
@@ -20,7 +18,6 @@ import {
 } from 'lucide-react';
 import type { WorkoutTemplate } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
-import { formatDurationClock } from '../utils/workoutLogic';
 import { calculateRegionRecovery, splitRegions } from '../utils/bodyMapLogic';
 import { BodyMapView } from './BodyMapView';
 import { RoutineEditorModal } from './RoutineEditorModal';
@@ -55,8 +52,6 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
   const [confirmDeleteTpl, setConfirmDeleteTpl] = useState<WorkoutTemplate | null>(null);
 
   const exMap = new Map(exercises.map((e) => [e.id, e.name]));
-  const lastWorkout = workouts[0] ?? null;
-  const recentWorkouts = workouts.slice(0, 4);
 
   const recoverySummaryText = useMemo(() => {
     if (workouts.length === 0) return null;
@@ -163,58 +158,6 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
         onCopyWorkout={copyWorkoutToNew}
         onOpenHistory={onOpenHistory}
       />
-
-      {/* Last Workout Card */}
-      {lastWorkout && (
-        <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-5">
-          <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[var(--secondary)]">
-            <span>Last Workout</span>
-            <span>
-              {new Date(lastWorkout.startedAt).toLocaleDateString(undefined, {
-                weekday: 'short',
-                day: 'numeric',
-                month: 'short',
-              })}
-            </span>
-          </div>
-          <div className="mt-2 text-lg font-extrabold">{lastWorkout.name || 'Workout'}</div>
-          <div className="mt-1 truncate text-xs text-[var(--secondary)]">
-            {lastWorkout.exercises
-              .map((e) => exMap.get(e.exerciseID) ?? 'Exercise')
-              .join(', ') || 'No exercises'}
-          </div>
-          <div className="mt-4 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-3 text-xs text-[var(--secondary)] tabular-nums">
-              {lastWorkout.endedAt && (
-                <span className="inline-flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5" />
-                  {formatDurationClock(
-                    (new Date(lastWorkout.endedAt).getTime() -
-                      new Date(lastWorkout.startedAt).getTime()) /
-                      1000
-                  )}
-                </span>
-              )}
-              <span className="inline-flex items-center gap-1">
-                <Dumbbell className="h-3.5 w-3.5" />
-                {lastWorkout.exercises.reduce(
-                  (acc, ex) => acc + ex.sets.filter((s) => s.completed).length,
-                  0
-                )}{' '}
-                sets
-              </span>
-            </div>
-
-            <button
-              onClick={() => copyWorkoutToNew(lastWorkout)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--pill)] px-3.5 py-2 text-xs font-bold transition hover:bg-[#ff591f] hover:text-white"
-            >
-              <Copy className="h-3.5 w-3.5" />
-              <span>Copy to new workout</span>
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* Templates / Routines */}
       <div>
@@ -352,53 +295,6 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
           </div>
         )}
       </div>
-
-      {/* Recent Workouts */}
-      {recentWorkouts.length > 0 && (
-        <div>
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
-              Recent Workouts
-            </span>
-            <button
-              onClick={onOpenHistory}
-              className="text-xs font-semibold text-[#ff591f]"
-            >
-              See all
-            </button>
-          </div>
-          <div className="divide-y divide-[var(--card-border)] rounded-2xl border border-[var(--card-border)] bg-[var(--card)]">
-            {recentWorkouts.map((w) => {
-              const d = new Date(w.startedAt);
-              const setsCount = w.exercises.reduce(
-                (acc, ex) => acc + ex.sets.filter((s) => s.completed).length,
-                0
-              );
-              return (
-                <div
-                  key={w.id}
-                  onClick={onOpenHistory}
-                  className="flex cursor-pointer items-center justify-between gap-3 px-5 py-4 hover:bg-[var(--subtle)]/50"
-                >
-                  <div className="flex items-center gap-4 min-w-0">
-                    <div className="w-9 shrink-0 text-center leading-tight">
-                      <div className="tabular-nums text-xs font-bold">{d.getDate()}</div>
-                      <div className="text-[10px] uppercase text-[var(--secondary)]">
-                        {d.toLocaleDateString(undefined, { month: 'short' })}
-                      </div>
-                    </div>
-                    <div className="truncate font-semibold text-sm">{w.name || 'Workout'}</div>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2 text-xs text-[var(--secondary)] tabular-nums">
-                    <span>{setsCount} sets</span>
-                    <ChevronRight className="h-4 w-4" />
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
 
       {/* Body Map Modal */}
       {showBodyMapModal && (
