@@ -117,7 +117,12 @@ export const ProfileView: React.FC = () => {
     setAuthMsg(null);
     try {
       if (authMode === 'signup') {
-        const { error } = await client.auth.signUp({ email, password });
+        const redirectUrl = `${window.location.origin}${window.location.pathname}`;
+        const { error } = await client.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: redirectUrl },
+        });
         if (error) throw error;
         setAuthMsg('Account created! Check your email if confirmation is enabled.');
       } else {
