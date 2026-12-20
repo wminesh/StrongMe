@@ -152,8 +152,6 @@ export const ActiveWorkoutView: React.FC = () => {
                 className="w-full rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-3 text-lg font-extrabold focus:border-[#ff591f] focus:outline-none"
               />
 
-              <WarmupSection />
-
               <button
                 onClick={() => setShowAddPicker(true)}
                 className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#ff591f]/15 py-3 text-sm font-bold text-[#ff591f] transition hover:bg-[#ff591f]/25"
@@ -161,6 +159,8 @@ export const ActiveWorkoutView: React.FC = () => {
                 <Plus className="h-4 w-4" />
                 <span>Add exercise</span>
               </button>
+
+              <WarmupSection />
 
               {activeWorkout.exercises.map((wEx, idx) => {
                 const def = exMap.get(wEx.exerciseID);

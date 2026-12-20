@@ -94,6 +94,11 @@ export const WarmupSection: React.FC = () => {
 
   if (!activeWorkout) return null;
 
+  // Wait until the user has added at least one exercise for the day before suggesting a warm-up
+  if (activeWorkout.exercises.length === 0 && warmup.length === 0) {
+    return null;
+  }
+
   const handleStartOrToggleTimer = (itemId: string, seconds: number) => {
     if (runningTimer?.itemId === itemId) {
       setRunningTimer((prev) => (prev ? { ...prev, paused: !prev.paused } : null));
@@ -132,7 +137,9 @@ export const WarmupSection: React.FC = () => {
             <div className="min-w-0">
               <div className="text-sm font-bold">Warm-Up</div>
               <div className="truncate text-xs text-[var(--secondary)]">
-                5-min mobility &amp; activation before lifting
+                {suggestedFocus === 'General'
+                  ? '5-min mobility & activation before lifting'
+                  : `Tailored ${suggestedFocus} prep for your exercises`}
               </div>
             </div>
           </div>

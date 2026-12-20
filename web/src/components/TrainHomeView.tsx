@@ -14,11 +14,11 @@ import {
   Plus,
   MoreHorizontal,
   Pencil,
-  Flame,
   Sun,
   Moon,
+  RotateCcw,
 } from 'lucide-react';
-import type { WarmupFocus, WorkoutTemplate } from '../types/models';
+import type { WorkoutTemplate } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { formatDurationClock } from '../utils/workoutLogic';
 import { calculateRegionRecovery, splitRegions } from '../utils/bodyMapLogic';
@@ -31,11 +31,11 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
     exercises,
     templates,
     startEmptyWorkout,
-    startWarmupWorkout,
     startWorkoutFromTemplate,
     copyWorkoutToNew,
     duplicateTemplate,
     deleteTemplate,
+    restoreDefaultTemplates,
     user,
     syncStatus,
     themeMode,
@@ -134,41 +134,6 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
           <span>Start Workout</span>
         </button>
 
-        {/* Start Warm-Up Card */}
-        <div className="rounded-2xl border border-amber-500/30 bg-[var(--card)] p-3.5">
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500/15 text-[var(--warmup-amber)]">
-                <Flame className="h-5 w-5" />
-              </div>
-              <div>
-                <div className="text-sm font-bold">Start Warm-Up</div>
-                <div className="text-xs text-[var(--secondary)]">
-                  5-min guided mobility &amp; activation before lifting
-                </div>
-              </div>
-            </div>
-            <button
-              onClick={() => startWarmupWorkout('General')}
-              className="shrink-0 rounded-full bg-amber-500 px-3.5 py-1.5 text-xs font-extrabold text-black transition hover:brightness-110"
-            >
-              Quick Start
-            </button>
-          </div>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {(['General', 'Push', 'Pull', 'Legs', 'Full body'] as WarmupFocus[]).map((focus) => (
-              <button
-                key={focus}
-                type="button"
-                onClick={() => startWarmupWorkout(focus)}
-                className="rounded-full bg-[var(--subtle)] px-3 py-1 text-[11px] font-semibold text-[var(--text)] transition hover:bg-amber-500 hover:text-black"
-              >
-                {focus}
-              </button>
-            ))}
-          </div>
-        </div>
-
         <button
           onClick={() => setShowBodyMapModal(true)}
           className="flex w-full items-center justify-between rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-3 text-left transition hover:border-[var(--cool-cyan)]"
@@ -246,16 +211,26 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
           <span className="text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
             Routines
           </span>
-          <button
-            onClick={() => {
-              setEditingTemplate(null);
-              setRoutineEditorOpen(true);
-            }}
-            className="inline-flex items-center gap-1 rounded-full bg-[#ff591f]/15 px-3 py-1 text-xs font-bold text-[#ff591f] transition hover:bg-[#ff591f]/25"
-          >
-            <Plus className="h-3.5 w-3.5" />
-            <span>New Routine</span>
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={restoreDefaultTemplates}
+              title="Restore or refresh pre-determined routines"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--card-border)] bg-[var(--card)] px-2.5 py-1 text-xs font-semibold text-[var(--secondary)] transition hover:border-[var(--cool-cyan)] hover:text-[var(--text)]"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span>Restore Defaults</span>
+            </button>
+            <button
+              onClick={() => {
+                setEditingTemplate(null);
+                setRoutineEditorOpen(true);
+              }}
+              className="inline-flex items-center gap-1 rounded-full bg-[#ff591f]/15 px-3 py-1 text-xs font-bold text-[#ff591f] transition hover:bg-[#ff591f]/25"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>New Routine</span>
+            </button>
+          </div>
         </div>
 
         {templates.length === 0 ? (
