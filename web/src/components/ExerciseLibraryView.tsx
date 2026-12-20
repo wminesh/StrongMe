@@ -3,6 +3,7 @@ import { Search, Plus, Info, Check, X } from 'lucide-react';
 import type { Exercise, ExerciseKind } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { formatSetFull, getLastSessionSets } from '../utils/workoutLogic';
+import { matchesExerciseQuery } from '../utils/exerciseSearch';
 import { ExerciseDetailModal } from './ExerciseDetailModal';
 
 const EXERCISE_KINDS: ExerciseKind[] = [
@@ -43,20 +44,11 @@ export const ExerciseLibraryView: React.FC<{
   }, [exercises]);
 
   const grouped = useMemo(() => {
-    const q = search.trim().toLowerCase();
     const filtered = exercises
       .filter((e) => !e.archived)
       .filter((e) => muscleFilter === 'All' || e.muscleGroup === muscleFilter)
       .filter((e) => equipmentFilter === 'All' || e.equipment === equipmentFilter)
-      .filter((e) => {
-        if (!q) return true;
-        return (
-          e.name.toLowerCase().includes(q) ||
-          e.muscleGroup.toLowerCase().includes(q) ||
-          e.equipment.toLowerCase().includes(q) ||
-          (e.aliases ?? []).some((a) => a.toLowerCase().includes(q))
-        );
-      })
+      .filter((e) => matchesExerciseQuery(e, search))
       .sort((a, b) => a.name.localeCompare(b.name));
 
     const map = new Map<string, Exercise[]>();
