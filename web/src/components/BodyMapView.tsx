@@ -376,7 +376,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
         </div>
 
         {swapTargetId && (
-          <div className="fixed inset-0 z-[60] overflow-y-auto bg-[var(--bg)] p-4">
+          <div className="fixed inset-0 z-[60] overflow-y-auto bg-[var(--bg)] p-4 pt-safe-4 pb-safe-4">
             <div className="mx-auto max-w-2xl">
               <ExerciseLibraryView
                 selectionMode

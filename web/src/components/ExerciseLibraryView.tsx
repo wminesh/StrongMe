@@ -256,7 +256,7 @@ export const ExerciseLibraryView: React.FC<{
       )}
 
       {showNewModal && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 sm:items-center sm:p-4">
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 pt-[env(safe-area-inset-top,0px)] sm:items-center sm:p-4">
           <form
             onSubmit={handleCreateCustom}
             className="w-full max-w-md rounded-t-3xl border border-[var(--card-border)] bg-[var(--card)] p-5 sm:rounded-3xl"

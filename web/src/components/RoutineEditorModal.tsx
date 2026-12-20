@@ -134,7 +134,7 @@ export const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 pt-[env(safe-area-inset-top,0px)] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <form
@@ -357,7 +357,7 @@ export const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
       {/* Exercise Picker */}
       {showPicker && (
         <div
-          className="fixed inset-0 z-[60] overflow-y-auto bg-[var(--bg)] p-4"
+          className="fixed inset-0 z-[60] overflow-y-auto bg-[var(--bg)] p-4 pt-safe-4 pb-safe-4"
           onClick={(e) => e.stopPropagation()}
         >
           <div className="mx-auto max-w-2xl">

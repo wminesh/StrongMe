@@ -398,12 +398,12 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
       {/* Body Map Modal */}
       {showBodyMapModal && (
         <div
-          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 pt-[env(safe-area-inset-top,0px)] sm:items-center sm:p-4"
           onClick={() => setShowBodyMapModal(false)}
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="flex max-h-[92dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-[var(--card-border)] bg-[var(--bg)] sm:rounded-3xl"
+            className="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-t-3xl border border-[var(--card-border)] bg-[var(--bg)] sm:rounded-3xl"
           >
             <div className="flex shrink-0 items-center justify-between border-b border-[var(--card-border)] px-5 py-4">
               <div>

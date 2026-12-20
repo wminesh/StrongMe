@@ -61,6 +61,20 @@ body {
   border-radius: 10px;
 }
 
+/* Safe-area helpers for standalone iOS / notched displays */
+.pt-safe-3 {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 0.75rem);
+}
+.pt-safe-4 {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 1rem);
+}
+.pt-safe-5 {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 1.25rem);
+}
+.pb-safe-4 {
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 1rem);
+}
+
 /* Custom thin scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

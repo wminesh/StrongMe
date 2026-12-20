@@ -90,7 +90,7 @@ export const ActiveWorkoutView: React.FC = () => {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-[var(--bg)] text-[var(--text)]">
       {/* Top Bar */}
-      <header className="border-b border-[var(--card-border)] bg-[var(--bg)] px-4 pt-3 pb-2">
+      <header className="border-b border-[var(--card-border)] bg-[var(--bg)] px-4 pt-safe-3 pb-2">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
           <button
             onClick={() => setIsMinimized(true)}
@@ -151,14 +151,6 @@ export const ActiveWorkoutView: React.FC = () => {
                 placeholder="Workout Name"
                 className="w-full rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-3 text-lg font-extrabold focus:border-[#ff591f] focus:outline-none"
               />
-
-              <button
-                onClick={() => setShowAddPicker(true)}
-                className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#ff591f]/15 py-3 text-sm font-bold text-[#ff591f] transition hover:bg-[#ff591f]/25"
-              >
-                <Plus className="h-4 w-4" />
-                <span>Add exercise</span>
-              </button>
 
               <WarmupSection />
 
@@ -417,6 +409,14 @@ export const ActiveWorkoutView: React.FC = () => {
                   </div>
                 );
               })}
+
+              <button
+                onClick={() => setShowAddPicker(true)}
+                className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#ff591f]/15 py-3 text-sm font-bold text-[#ff591f] transition hover:bg-[#ff591f]/25"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Add exercise</span>
+              </button>
           </div>
         </div>
       </main>
@@ -470,7 +470,7 @@ export const ActiveWorkoutView: React.FC = () => {
 
       {/* Add Exercise Picker Modal */}
       {showAddPicker && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-[var(--bg)] p-4">
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-[var(--bg)] p-4 pt-safe-4 pb-safe-4">
           <div className="mx-auto max-w-2xl">
             <ExerciseLibraryView
               selectionMode
