@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { ChevronRight, Copy, Trash2, BookmarkPlus, X, Clock, Dumbbell } from 'lucide-react';
-import type { Workout } from '../types/models';
+import { ChevronRight, Copy, Trash2, BookmarkPlus, X, Clock, Dumbbell, Info } from 'lucide-react';
+import type { Exercise, Workout } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { formatDurationClock, formatSetFull, totalVolume } from '../utils/workoutLogic';
+import { ExerciseDetailModal } from './ExerciseDetailModal';
 
 export const HistoryView: React.FC = () => {
   const {
@@ -15,6 +16,7 @@ export const HistoryView: React.FC = () => {
   } = useWorkoutStore();
   const [selected, setSelected] = useState<Workout | null>(null);
   const [savedToast, setSavedToast] = useState(false);
+  const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
 
   const exMap = new Map(exercises.map((e) => [e.id, e]));
 
@@ -140,7 +142,19 @@ export const HistoryView: React.FC = () => {
                     key={wEx.id}
                     className="rounded-2xl border border-[var(--card-border)] bg-[var(--subtle)] p-3.5"
                   >
-                    <div className="font-semibold">{ex?.name ?? 'Exercise'}</div>
+                    <div className="flex items-center gap-2">
+                      <div className="font-semibold">{ex?.name ?? 'Exercise'}</div>
+                      {ex && (
+                        <button
+                          type="button"
+                          onClick={() => setInfoExercise(ex)}
+                          className="rounded-full p-1 text-[#ff591f] hover:bg-[#ff591f]/10"
+                          title="Exercise info"
+                        >
+                          <Info className="h-4 w-4" />
+                        </button>
+                      )}
+                    </div>
                     <div className="text-xs text-[var(--secondary)]">
                       {ex?.muscleGroup} · {ex?.equipment}
                     </div>
@@ -164,6 +178,10 @@ export const HistoryView: React.FC = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {infoExercise && (
+        <ExerciseDetailModal exercise={infoExercise} onClose={() => setInfoExercise(null)} />
       )}
     </div>
   );

@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, Plus, Trash2, ArrowUp, ArrowDown, Minus, Dumbbell } from 'lucide-react';
+import { X, Plus, Trash2, ArrowUp, ArrowDown, Minus, Dumbbell, Info } from 'lucide-react';
 import type { Exercise, WorkoutExercise, WorkoutTemplate } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { createEmptySet } from '../utils/workoutLogic';
 import { ExerciseLibraryView } from './ExerciseLibraryView';
+import { ExerciseDetailModal } from './ExerciseDetailModal';
 
 interface RoutineEditorModalProps {
   initialTemplate?: WorkoutTemplate | null;
@@ -30,6 +31,7 @@ export const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
       : []
   );
   const [showPicker, setShowPicker] = useState(false);
+  const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
 
   const exMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
 
@@ -212,8 +214,20 @@ export const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
                       className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-3"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="truncate text-sm font-bold">
-                          {def?.name ?? 'Exercise'}
+                        <div className="flex items-center gap-1.5">
+                          <div className="truncate text-sm font-bold">
+                            {def?.name ?? 'Exercise'}
+                          </div>
+                          {def && (
+                            <button
+                              type="button"
+                              onClick={() => setInfoExercise(def)}
+                              className="shrink-0 rounded-full p-0.5 text-[#ff591f] hover:bg-[#ff591f]/10"
+                              title="Exercise info"
+                            >
+                              <Info className="h-3.5 w-3.5" />
+                            </button>
+                          )}
                         </div>
                         <div className="text-xs text-[var(--secondary)]">
                           {def?.muscleGroup ?? 'Muscle'} · {def?.equipment ?? 'Equipment'}
@@ -315,6 +329,10 @@ export const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
             />
           </div>
         </div>
+      )}
+
+      {infoExercise && (
+        <ExerciseDetailModal exercise={infoExercise} onClose={() => setInfoExercise(null)} />
       )}
     </div>
   );

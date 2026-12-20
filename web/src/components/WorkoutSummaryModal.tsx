@@ -1,7 +1,9 @@
 import React, { useMemo, useState } from 'react';
-import { Trophy, BookmarkPlus, Check, X } from 'lucide-react';
+import { Trophy, BookmarkPlus, Check, X, Info } from 'lucide-react';
+import type { Exercise } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { buildSummaryRecaps, formatDurationClock, totalVolume } from '../utils/workoutLogic';
+import { ExerciseDetailModal } from './ExerciseDetailModal';
 
 export const WorkoutSummaryModal: React.FC = () => {
   const {
@@ -13,6 +15,7 @@ export const WorkoutSummaryModal: React.FC = () => {
     saveTemplateFromWorkout,
   } = useWorkoutStore();
   const [savedRoutine, setSavedRoutine] = useState(false);
+  const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
 
   const recaps = useMemo(() => {
     if (!showSavedSummary) return [];
@@ -66,29 +69,43 @@ export const WorkoutSummaryModal: React.FC = () => {
 
         {recaps.length > 0 && (
           <div className="mt-4 space-y-2 text-left">
-            {recaps.map((r) => (
-              <div
-                key={r.id}
-                className="flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--bg)] px-3.5 py-2.5"
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-sm font-bold">{r.exerciseName}</span>
-                    {r.isRecord && (
-                      <span className="rounded bg-[#ffcc1a]/20 px-1.5 py-0.5 text-[10px] font-extrabold text-[#ffcc1a]">
-                        PR
-                      </span>
-                    )}
+            {recaps.map((r) => {
+              const wEx = showSavedSummary.exercises.find((e) => e.id === r.id);
+              const exDef = wEx ? exercises.find((e) => e.id === wEx.exerciseID) : undefined;
+              return (
+                <div
+                  key={r.id}
+                  className="flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--bg)] px-3.5 py-2.5"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5">
+                      <span className="truncate text-sm font-bold">{r.exerciseName}</span>
+                      {exDef && (
+                        <button
+                          type="button"
+                          onClick={() => setInfoExercise(exDef)}
+                          className="rounded-full p-0.5 text-[#ff591f] hover:bg-[#ff591f]/10"
+                          title="Exercise info"
+                        >
+                          <Info className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      {r.isRecord && (
+                        <span className="rounded bg-[#ffcc1a]/20 px-1.5 py-0.5 text-[10px] font-extrabold text-[#ffcc1a]">
+                          PR
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs text-[var(--secondary)]">
+                      {r.completedSetsCount} of {r.plannedSetsCount} sets
+                    </div>
                   </div>
-                  <div className="text-xs text-[var(--secondary)]">
-                    {r.completedSetsCount} of {r.plannedSetsCount} sets
-                  </div>
+                  <span className="shrink-0 tabular-nums text-xs font-bold text-[#00e0f2]">
+                    {r.bestSetSummary}
+                  </span>
                 </div>
-                <span className="shrink-0 tabular-nums text-xs font-bold text-[#00e0f2]">
-                  {r.bestSetSummary}
-                </span>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
@@ -123,6 +140,10 @@ export const WorkoutSummaryModal: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {infoExercise && (
+        <ExerciseDetailModal exercise={infoExercise} onClose={() => setInfoExercise(null)} />
+      )}
     </div>
   );
 };
