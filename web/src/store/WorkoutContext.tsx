@@ -81,6 +81,16 @@ interface WorkoutContextValue {
   addCustomExercise: (ex: Omit<Exercise, 'id' | 'isCustom' | 'archived'>) => Exercise;
   toggleArchiveExercise: (exerciseId: string) => void;
   saveTemplateFromWorkout: (workout: Workout, name?: string) => void;
+  createTemplate: (data: {
+    name: string;
+    notes?: string | null;
+    exercises: WorkoutExercise[];
+  }) => void;
+  updateTemplate: (
+    templateId: string,
+    patch: { name: string; notes?: string | null; exercises: WorkoutExercise[] }
+  ) => void;
+  duplicateTemplate: (templateId: string) => void;
   deleteTemplate: (templateId: string) => void;
   deleteWorkoutFromHistory: (workoutId: string) => void;
   importSnapshotJSON: (json: string) => boolean;
@@ -855,6 +865,88 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [updateSnapshot]
   );
 
+  const createTemplate = useCallback(
+    (data: { name: string; notes?: string | null; exercises: WorkoutExercise[] }) => {
+      const tpl: WorkoutTemplate = {
+        id: crypto.randomUUID(),
+        name: data.name.trim() || 'New Routine',
+        notes: data.notes?.trim() || null,
+        exercises: data.exercises.map((ex, idx) => ({
+          ...ex,
+          id: crypto.randomUUID(),
+          position: idx,
+          orderIndex: idx,
+          plannedSets: ex.sets.length,
+        })),
+        createdAt: new Date().toISOString(),
+      };
+      updateSnapshot((prev) => ({
+        ...prev,
+        templates: [tpl, ...prev.templates],
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const updateTemplate = useCallback(
+    (
+      templateId: string,
+      patch: { name: string; notes?: string | null; exercises: WorkoutExercise[] }
+    ) => {
+      updateSnapshot((prev) => ({
+        ...prev,
+        templates: prev.templates.map((t) => {
+          if (t.id !== templateId) return t;
+          return {
+            ...t,
+            name: patch.name.trim() || t.name,
+            notes: patch.notes?.trim() || null,
+            exercises: patch.exercises.map((ex, idx) => ({
+              ...ex,
+              position: idx,
+              orderIndex: idx,
+              plannedSets: ex.sets.length,
+            })),
+          };
+        }),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const duplicateTemplate = useCallback(
+    (templateId: string) => {
+      updateSnapshot((prev) => {
+        const src = prev.templates.find((t) => t.id === templateId);
+        if (!src) return prev;
+        const copy: WorkoutTemplate = {
+          ...src,
+          id: crypto.randomUUID(),
+          name: `${src.name} (Copy)`,
+          createdAt: new Date().toISOString(),
+          lastUsedAt: null,
+          exercises: src.exercises.map((ex, idx) => ({
+            ...ex,
+            id: crypto.randomUUID(),
+            position: idx,
+            orderIndex: idx,
+            sets: ex.sets.map((s, sIdx) => ({
+              ...s,
+              id: crypto.randomUUID(),
+              position: sIdx,
+              completed: false,
+            })),
+          })),
+        };
+        return {
+          ...prev,
+          templates: [copy, ...prev.templates],
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
   const deleteTemplate = useCallback(
     (templateId: string) => {
       updateSnapshot((prev) => ({
@@ -953,6 +1045,9 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     addCustomExercise,
     toggleArchiveExercise,
     saveTemplateFromWorkout,
+    createTemplate,
+    updateTemplate,
+    duplicateTemplate,
     deleteTemplate,
     deleteWorkoutFromHistory,
     importSnapshotJSON,

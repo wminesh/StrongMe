@@ -11,10 +11,15 @@ import {
   Cloud,
   CloudOff,
   Loader2,
+  Plus,
+  MoreHorizontal,
+  Pencil,
 } from 'lucide-react';
+import type { WorkoutTemplate } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { formatDurationClock } from '../utils/workoutLogic';
 import { BodyMapView } from './BodyMapView';
+import { RoutineEditorModal } from './RoutineEditorModal';
 
 export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenHistory }) => {
   const {
@@ -24,12 +29,17 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
     startEmptyWorkout,
     startWorkoutFromTemplate,
     copyWorkoutToNew,
+    duplicateTemplate,
     deleteTemplate,
     user,
     syncStatus,
   } = useWorkoutStore();
 
   const [showBodyMapModal, setShowBodyMapModal] = useState(false);
+  const [routineEditorOpen, setRoutineEditorOpen] = useState(false);
+  const [editingTemplate, setEditingTemplate] = useState<WorkoutTemplate | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+  const [confirmDeleteTpl, setConfirmDeleteTpl] = useState<WorkoutTemplate | null>(null);
 
   const exMap = new Map(exercises.map((e) => [e.id, e.name]));
   const lastWorkout = workouts[0] ?? null;
@@ -146,39 +156,124 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
 
       {/* Templates / Routines */}
       <div>
-        <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
-          Routines
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
+            Routines
+          </span>
+          <button
+            onClick={() => {
+              setEditingTemplate(null);
+              setRoutineEditorOpen(true);
+            }}
+            className="inline-flex items-center gap-1 rounded-full bg-[#ff591f]/15 px-3 py-1 text-xs font-bold text-[#ff591f] transition hover:bg-[#ff591f]/25"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>New Routine</span>
+          </button>
         </div>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {templates.map((tpl) => (
-            <div
-              key={tpl.id}
-              onClick={() => startWorkoutFromTemplate(tpl)}
-              className="group relative cursor-pointer rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-3.5 transition hover:border-[#ff591f]"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="font-bold text-sm">{tpl.name}</div>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    deleteTemplate(tpl.id);
+
+        {templates.length === 0 ? (
+          <button
+            onClick={() => {
+              setEditingTemplate(null);
+              setRoutineEditorOpen(true);
+            }}
+            className="flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-[var(--card-border)] bg-[var(--card)]/50 py-8 text-center transition hover:border-[#ff591f]"
+          >
+            <Plus className="h-6 w-6 text-[#ff591f]" />
+            <span className="mt-2 text-sm font-bold">Create your first routine</span>
+            <span className="mt-0.5 text-xs text-[var(--secondary)]">
+              Save exercise lists for one-tap workout starts
+            </span>
+          </button>
+        ) : (
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            {templates.map((tpl) => {
+              const menuOpen = openMenuId === tpl.id;
+              return (
+                <div
+                  key={tpl.id}
+                  onClick={() => {
+                    if (menuOpen) {
+                      setOpenMenuId(null);
+                      return;
+                    }
+                    startWorkoutFromTemplate(tpl);
                   }}
-                  className="rounded-lg p-1 text-[var(--secondary)] opacity-0 transition hover:bg-red-500/15 hover:text-red-400 group-hover:opacity-100"
-                  title="Delete Routine"
+                  className="relative cursor-pointer rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-3.5 transition hover:border-[#ff591f]"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-              <div className="mt-1 truncate text-xs text-[var(--secondary)]">
-                {tpl.exercises.map((e) => exMap.get(e.exerciseID) ?? 'Exercise').join(', ')}
-              </div>
-              <div className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#ff591f]">
-                <Play className="h-3 w-3 fill-current" />
-                <span>Start Routine ({tpl.exercises.length} exercises)</span>
-              </div>
-            </div>
-          ))}
-        </div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 font-bold text-sm truncate">{tpl.name}</div>
+                    <div className="relative shrink-0">
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setOpenMenuId(menuOpen ? null : tpl.id);
+                        }}
+                        className="rounded-lg p-1 text-[var(--secondary)] transition hover:bg-[var(--subtle)] hover:text-[var(--text)]"
+                        title="Routine options"
+                        aria-label={`Options for ${tpl.name}`}
+                      >
+                        <MoreHorizontal className="h-4 w-4" />
+                      </button>
+
+                      {menuOpen && (
+                        <div
+                          onClick={(e) => e.stopPropagation()}
+                          className="absolute right-0 top-8 z-20 w-40 overflow-hidden rounded-xl border border-[var(--card-border)] bg-[var(--card)] py-1 shadow-xl"
+                        >
+                          <button
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setEditingTemplate(tpl);
+                              setRoutineEditorOpen(true);
+                            }}
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold hover:bg-[var(--subtle)]"
+                          >
+                            <Pencil className="h-3.5 w-3.5 text-[#00e0f2]" />
+                            <span>Edit Routine</span>
+                          </button>
+                          <button
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              duplicateTemplate(tpl.id);
+                            }}
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold hover:bg-[var(--subtle)]"
+                          >
+                            <Copy className="h-3.5 w-3.5 text-[var(--secondary)]" />
+                            <span>Duplicate</span>
+                          </button>
+                          <button
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              setConfirmDeleteTpl(tpl);
+                            }}
+                            className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-red-400 hover:bg-red-500/10"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            <span>Delete</span>
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  {tpl.notes && (
+                    <div className="mt-0.5 truncate text-[11px] text-[var(--secondary)] italic">
+                      {tpl.notes}
+                    </div>
+                  )}
+                  <div className="mt-1 truncate text-xs text-[var(--secondary)]">
+                    {tpl.exercises.map((e) => exMap.get(e.exerciseID) ?? 'Exercise').join(', ')}
+                  </div>
+                  <div className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#ff591f]">
+                    <Play className="h-3 w-3 fill-current" />
+                    <span>Start Routine ({tpl.exercises.length} exercises)</span>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Recent Workouts */}
@@ -247,6 +342,52 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
               </button>
             </div>
             <BodyMapView onStarted={() => setShowBodyMapModal(false)} />
+          </div>
+        </div>
+      )}
+
+      {/* Routine Create / Edit Modal */}
+      {routineEditorOpen && (
+        <RoutineEditorModal
+          initialTemplate={editingTemplate}
+          onClose={() => {
+            setRoutineEditorOpen(false);
+            setEditingTemplate(null);
+          }}
+        />
+      )}
+
+      {/* Delete Routine Confirmation Modal */}
+      {confirmDeleteTpl && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 p-0 sm:items-center sm:p-4"
+          onClick={() => setConfirmDeleteTpl(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-t-3xl border border-[var(--card-border)] bg-[var(--card)] p-5 sm:rounded-3xl"
+          >
+            <h3 className="text-lg font-extrabold">Delete Routine?</h3>
+            <p className="mt-1 text-sm text-[var(--secondary)]">
+              &ldquo;{confirmDeleteTpl.name}&rdquo; will be permanently removed from your routines.
+            </p>
+            <div className="mt-5 flex gap-2.5">
+              <button
+                onClick={() => setConfirmDeleteTpl(null)}
+                className="flex-1 rounded-2xl bg-[var(--subtle)] py-2.5 text-sm font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  deleteTemplate(confirmDeleteTpl.id);
+                  setConfirmDeleteTpl(null);
+                }}
+                className="flex-1 rounded-2xl bg-red-600 py-2.5 text-sm font-bold text-white"
+              >
+                Delete
+              </button>
+            </div>
           </div>
         </div>
       )}

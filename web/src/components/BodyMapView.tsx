@@ -1,11 +1,25 @@
 import React, { useMemo, useState } from 'react';
-import { Sparkles, AlertTriangle, Play, Check } from 'lucide-react';
+import {
+  Sparkles,
+  AlertTriangle,
+  Play,
+  Check,
+  ArrowLeft,
+  RefreshCw,
+  ArrowLeftRight,
+  BookmarkPlus,
+  Minus,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import { MALE_BACK_PATHS, MALE_FRONT_PATHS } from '../data/bodyPaths';
 import {
   ALL_MUSCLE_REGIONS,
   type EquipmentFilter,
+  type Exercise,
   type MuscleRegion,
   type ReadinessLevel,
+  type WorkoutExercise,
   type WorkoutSplitShortcut,
 } from '../types/models';
 import {
@@ -17,7 +31,9 @@ import {
   slugToMuscleRegion,
   splitRegions,
 } from '../utils/bodyMapLogic';
+import { createEmptySet } from '../utils/workoutLogic';
 import { useWorkoutStore } from '../store/WorkoutContext';
+import { ExerciseLibraryView } from './ExerciseLibraryView';
 
 type Perspective = 'Dual View' | 'Anterior' | 'Posterior';
 
@@ -38,13 +54,22 @@ const SPLITS: WorkoutSplitShortcut[] = ['Push', 'Pull', 'Legs', 'Upper', 'Lower'
 const EQUIPMENT: EquipmentFilter[] = ['All', 'Barbell', 'Dumbbell', 'Cable', 'Machine', 'Bodyweight'];
 
 export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted }) => {
-  const { workouts, exercises, startWorkoutWithExercises } = useWorkoutStore();
+  const { workouts, exercises, startWorkoutWithExercises, createTemplate } = useWorkoutStore();
   const [perspective, setPerspective] = useState<Perspective>('Dual View');
   const [selectedRegions, setSelectedRegions] = useState<MuscleRegion[]>([]);
   const [inspectedRegion, setInspectedRegion] = useState<MuscleRegion | null>(null);
   const [readiness, setReadiness] = useState<ReadinessLevel>('Okay');
   const [equipment, setEquipment] = useState<EquipmentFilter>('All');
   const [duration, setDuration] = useState<number>(45);
+
+  const [previewPlan, setPreviewPlan] = useState<{
+    title: string;
+    exercises: WorkoutExercise[];
+  } | null>(null);
+  const [swapTargetId, setSwapTargetId] = useState<string | null>(null);
+  const [savedAsRoutine, setSavedAsRoutine] = useState(false);
+
+  const exMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
 
   const recovery = useMemo(
     () => calculateRegionRecovery(workouts, exercises),
@@ -70,7 +95,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
     setSelectedRegions(splitRegions(split));
   };
 
-  const handleGenerate = () => {
+  const handleGeneratePreview = () => {
     const plan = generateRecommendedWorkout({
       targetRegions: selectedRegions,
       readiness,
@@ -78,11 +103,225 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
       exercises,
       durationMinutes: duration,
     });
-    startWorkoutWithExercises(plan.title, plan.exercises);
+    setSavedAsRoutine(false);
+    setPreviewPlan(plan);
+  };
+
+  const handlePreviewSetCount = (wExId: string, delta: number) => {
+    setPreviewPlan((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        exercises: prev.exercises.map((wEx) => {
+          if (wEx.id !== wExId) return wEx;
+          const target = Math.min(10, Math.max(1, wEx.sets.length + delta));
+          if (target === wEx.sets.length) return wEx;
+          if (target < wEx.sets.length) {
+            const nextSets = wEx.sets.slice(0, target).map((s, idx) => ({ ...s, position: idx }));
+            return { ...wEx, plannedSets: target, sets: nextSets };
+          }
+          const def = exMap.get(wEx.exerciseID);
+          const kind = def?.kind ?? 'Weight & reps';
+          const nextSets = [...wEx.sets];
+          while (nextSets.length < target) {
+            nextSets.push(createEmptySet(nextSets.length, kind, wEx.sets[0]));
+          }
+          return { ...wEx, plannedSets: target, sets: nextSets };
+        }),
+      };
+    });
+  };
+
+  const handleSwapExercise = (newEx: Exercise) => {
+    if (!swapTargetId) return;
+    setPreviewPlan((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        exercises: prev.exercises.map((wEx) => {
+          if (wEx.id !== swapTargetId) return wEx;
+          const count = Math.max(1, wEx.sets.length);
+          return {
+            ...wEx,
+            exerciseID: newEx.id,
+            sets: Array.from({ length: count }, (_, idx) => createEmptySet(idx, newEx.kind)),
+          };
+        }),
+      };
+    });
+    setSwapTargetId(null);
+  };
+
+  const handleRemoveFromPreview = (wExId: string) => {
+    setPreviewPlan((prev) => {
+      if (!prev || prev.exercises.length <= 1) return prev;
+      return {
+        ...prev,
+        exercises: prev.exercises
+          .filter((e) => e.id !== wExId)
+          .map((e, idx) => ({ ...e, position: idx, orderIndex: idx })),
+      };
+    });
+  };
+
+  const handleStartFromPreview = () => {
+    if (!previewPlan) return;
+    startWorkoutWithExercises(previewPlan.title, previewPlan.exercises);
     onStarted?.();
   };
 
+  const handleSavePreviewAsRoutine = () => {
+    if (!previewPlan || savedAsRoutine) return;
+    createTemplate({
+      name: previewPlan.title,
+      exercises: previewPlan.exercises,
+    });
+    setSavedAsRoutine(true);
+  };
+
   const inspectedInfo = inspectedRegion ? recovery[inspectedRegion] : null;
+  const inspectedIsTargeted = inspectedRegion ? selectedRegions.includes(inspectedRegion) : false;
+
+  if (previewPlan) {
+    return (
+      <div className="space-y-4">
+        <div className="flex items-center justify-between">
+          <button
+            onClick={() => setPreviewPlan(null)}
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--secondary)] hover:text-[var(--text)]"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Back to Coach</span>
+          </button>
+
+          <button
+            onClick={handleGeneratePreview}
+            className="inline-flex items-center gap-1.5 rounded-full bg-[var(--subtle)] px-3 py-1.5 text-xs font-semibold hover:text-[#ff591f]"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            <span>Regenerate</span>
+          </button>
+        </div>
+
+        <div>
+          <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider text-[var(--secondary)]">
+            Workout Title
+          </label>
+          <input
+            type="text"
+            value={previewPlan.title}
+            onChange={(e) =>
+              setPreviewPlan((prev) => (prev ? { ...prev, title: e.target.value } : prev))
+            }
+            className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3.5 py-2.5 text-base font-extrabold text-[var(--text)] focus:border-[#ff591f] focus:outline-none"
+          />
+        </div>
+
+        <div className="space-y-2.5">
+          {previewPlan.exercises.map((wEx) => {
+            const def = exMap.get(wEx.exerciseID);
+            return (
+              <div
+                key={wEx.id}
+                className="flex items-center justify-between gap-2 rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-3.5"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-bold">{def?.name ?? 'Exercise'}</div>
+                  <div className="text-xs text-[var(--secondary)]">
+                    {def?.muscleGroup ?? 'Muscle'} · {def?.equipment ?? 'Equipment'}
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-1 rounded-xl bg-[var(--subtle)] px-1.5 py-1">
+                  <button
+                    type="button"
+                    disabled={wEx.sets.length <= 1}
+                    onClick={() => handlePreviewSetCount(wEx.id, -1)}
+                    className="rounded-lg p-1 text-[var(--secondary)] hover:text-[var(--text)] disabled:opacity-30"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="min-w-[44px] text-center tabular-nums text-xs font-bold">
+                    {wEx.sets.length} {wEx.sets.length === 1 ? 'set' : 'sets'}
+                  </span>
+                  <button
+                    type="button"
+                    disabled={wEx.sets.length >= 10}
+                    onClick={() => handlePreviewSetCount(wEx.id, 1)}
+                    className="rounded-lg p-1 text-[var(--secondary)] hover:text-[var(--text)] disabled:opacity-30"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setSwapTargetId(wEx.id)}
+                  className="rounded-xl bg-[var(--subtle)] p-2 text-[#00e0f2] hover:bg-[#00e0f2]/15"
+                  title="Swap exercise"
+                >
+                  <ArrowLeftRight className="h-3.5 w-3.5" />
+                </button>
+
+                {previewPlan.exercises.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveFromPreview(wEx.id)}
+                    className="rounded-xl p-2 text-red-400 hover:bg-red-500/10"
+                    title="Remove exercise"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-col gap-2.5 pt-1 sm:flex-row">
+          <button
+            type="button"
+            disabled={savedAsRoutine}
+            onClick={handleSavePreviewAsRoutine}
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[var(--subtle)] py-3 text-sm font-bold disabled:text-[#0dd966]"
+          >
+            {savedAsRoutine ? (
+              <>
+                <Check className="h-4 w-4" />
+                <span>Saved as Routine</span>
+              </>
+            ) : (
+              <>
+                <BookmarkPlus className="h-4 w-4 text-[#00e0f2]" />
+                <span>Save as Routine</span>
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleStartFromPreview}
+            className="flex flex-1 items-center justify-center gap-2 rounded-2xl bg-[#ff591f] py-3.5 text-sm font-extrabold text-white shadow-lg shadow-[#ff591f]/25 transition hover:brightness-110"
+          >
+            <Play className="h-4 w-4 fill-current" />
+            <span>Start Workout</span>
+          </button>
+        </div>
+
+        {swapTargetId && (
+          <div className="fixed inset-0 z-[60] overflow-y-auto bg-[var(--bg)] p-4">
+            <div className="mx-auto max-w-2xl">
+              <ExerciseLibraryView
+                selectionMode
+                onSelect={handleSwapExercise}
+                onClose={() => setSwapTargetId(null)}
+              />
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
@@ -134,6 +373,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
             const structural = isStructuralSlug(group.slug);
             const region = slugToMuscleRegion(group.slug);
             const isSelected = region ? selectedRegions.includes(region) : false;
+            const isInspected = region ? inspectedRegion === region : false;
             const rec = region ? recovery[region] : null;
             const fill = structural
               ? 'rgba(130, 138, 148, 0.25)'
@@ -145,7 +385,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
             return (
               <g
                 key={`${group.slug}-${gIdx}`}
-                onClick={() => region && toggleRegion(region)}
+                onClick={() => region && setInspectedRegion(region)}
                 className={region ? 'cursor-pointer transition-opacity hover:opacity-90' : ''}
               >
                 {allPaths.map((d, pIdx) => (
@@ -154,8 +394,14 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
                     d={d}
                     fill={fill}
                     fillOpacity={structural ? 0.5 : isSelected ? 0.95 : 0.62}
-                    stroke={isSelected ? '#ffffff' : 'rgba(18,20,23,0.6)'}
-                    strokeWidth={isSelected ? 4 : 1.5}
+                    stroke={
+                      isSelected
+                        ? '#ffffff'
+                        : isInspected
+                          ? '#00e0f2'
+                          : 'rgba(18,20,23,0.6)'
+                    }
+                    strokeWidth={isSelected ? 4 : isInspected ? 3 : 1.5}
                   />
                 ))}
               </g>
@@ -163,21 +409,49 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
           })}
         </svg>
 
-        {inspectedInfo && (
-          <div className="mt-2 flex w-full items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--subtle)] px-3.5 py-2 text-xs">
-            <div>
-              <span className="font-semibold text-[var(--text)]">{inspectedInfo.region}</span>
-              <span className="ml-2 text-[var(--secondary)]">
+        {inspectedInfo ? (
+          <div className="mt-2 flex w-full items-center justify-between gap-2 rounded-xl border border-[var(--card-border)] bg-[var(--subtle)] px-3.5 py-2 text-xs">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="font-semibold text-[var(--text)]">{inspectedInfo.region}</span>
+                <span className="tabular-nums text-[var(--secondary)]">
+                  {inspectedInfo.hoursSinceLastTrained !== null
+                    ? inspectedInfo.hoursSinceLastTrained < 24
+                      ? `${Math.round(inspectedInfo.hoursSinceLastTrained)}h ago`
+                      : `${Math.round(inspectedInfo.hoursSinceLastTrained / 24)}d ago`
+                    : 'Not logged'}
+                </span>
+              </div>
+              <div className="text-[var(--secondary)]">
                 {inspectedInfo.state} · {inspectedInfo.readinessPercent}% ready
-              </span>
+              </div>
             </div>
-            <span className="tabular-nums text-[var(--secondary)]">
-              {inspectedInfo.hoursSinceLastTrained !== null
-                ? inspectedInfo.hoursSinceLastTrained < 24
-                  ? `${Math.round(inspectedInfo.hoursSinceLastTrained)}h ago`
-                  : `${Math.round(inspectedInfo.hoursSinceLastTrained / 24)}d ago`
-                : 'Not logged'}
-            </span>
+
+            <button
+              type="button"
+              onClick={() => toggleRegion(inspectedInfo.region)}
+              className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold transition ${
+                inspectedIsTargeted
+                  ? 'bg-[#ff591f] text-white'
+                  : 'bg-[#ff591f]/15 text-[#ff591f] hover:bg-[#ff591f]/25'
+              }`}
+            >
+              {inspectedIsTargeted ? (
+                <>
+                  <Check className="h-3 w-3" />
+                  <span>Targeted</span>
+                </>
+              ) : (
+                <>
+                  <Plus className="h-3 w-3" />
+                  <span>Target</span>
+                </>
+              )}
+            </button>
+          </div>
+        ) : (
+          <div className="mt-2 text-center text-[11px] text-[var(--secondary)]">
+            Tap any muscle on the map to inspect its recovery status
           </div>
         )}
       </div>
@@ -286,12 +560,11 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
       </div>
 
       <button
-        onClick={handleGenerate}
+        onClick={handleGeneratePreview}
         className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#ff591f] py-3.5 text-sm font-bold text-white shadow-lg shadow-[#ff591f]/20 transition hover:brightness-110 active:scale-[0.99]"
       >
         <Sparkles className="h-4 w-4" />
-        <span>Generate & Start Workout</span>
-        <Play className="h-3.5 w-3.5 fill-current" />
+        <span>Preview Recommended Workout</span>
       </button>
     </div>
   );
