@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { X, Plus, Trash2, ArrowUp, ArrowDown, Minus, Dumbbell, Info, Flame } from 'lucide-react';
+import { X, Plus, Trash2, ArrowUp, ArrowDown, ArrowLeftRight, Minus, Dumbbell, Info, Flame } from 'lucide-react';
 import type { Exercise, WarmupFocus, WarmupItem, WorkoutExercise, WorkoutTemplate } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { createEmptySet } from '../utils/workoutLogic';
@@ -35,20 +35,26 @@ export const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
       : []
   );
   const [showPicker, setShowPicker] = useState(false);
+  const [swapTargetId, setSwapTargetId] = useState<string | null>(null);
   const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
 
   const exMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
 
+  const swapTargetExercise = swapTargetId
+    ? exMap.get(routineExercises.find((e) => e.id === swapTargetId)?.exerciseID ?? '')
+    : undefined;
+
   useEffect(() => {
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        if (showPicker) setShowPicker(false);
+        if (swapTargetId) setSwapTargetId(null);
+        else if (showPicker) setShowPicker(false);
         else onClose();
       }
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [onClose, showPicker]);
+  }, [onClose, showPicker, swapTargetId]);
 
   const handleAddExercise = (ex: Exercise) => {
     const pos = routineExercises.length;
@@ -66,6 +72,23 @@ export const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
     };
     setRoutineExercises((prev) => [...prev, newEx]);
     setShowPicker(false);
+  };
+
+  const handleSwapExercise = (newEx: Exercise) => {
+    if (!swapTargetId) return;
+    setRoutineExercises((prev) =>
+      prev.map((wEx) => {
+        if (wEx.id !== swapTargetId) return wEx;
+        const count = Math.max(1, wEx.sets.length);
+        return {
+          ...wEx,
+          exerciseID: newEx.id,
+          plannedSets: count,
+          sets: Array.from({ length: count }, (_, idx) => createEmptySet(idx, newEx.kind)),
+        };
+      })
+    );
+    setSwapTargetId(null);
   };
 
   const handleMove = (fromIndex: number, toIndex: number) => {
@@ -298,8 +321,16 @@ export const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
                         </button>
                       </div>
 
-                      {/* Reorder & Remove */}
+                      {/* Reorder, Swap & Remove */}
                       <div className="flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => setSwapTargetId(wEx.id)}
+                          className="rounded-lg p-1.5 text-[var(--cool-cyan)] hover:bg-[var(--cool-cyan)]/15"
+                          title="Swap exercise"
+                        >
+                          <ArrowLeftRight className="h-3.5 w-3.5" />
+                        </button>
                         <button
                           type="button"
                           disabled={idx === 0}
@@ -365,6 +396,24 @@ export const RoutineEditorModal: React.FC<RoutineEditorModalProps> = ({
               selectionMode
               onSelect={handleAddExercise}
               onClose={() => setShowPicker(false)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Swap Exercise Picker */}
+      {swapTargetId && (
+        <div
+          className="fixed inset-0 z-[60] overflow-y-auto bg-[var(--bg)] p-4 pt-safe-4 pb-safe-4"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <div className="mx-auto max-w-2xl">
+            <ExerciseLibraryView
+              selectionMode
+              title="Swap Exercise"
+              initialMuscleFilter={swapTargetExercise?.muscleGroup}
+              onSelect={handleSwapExercise}
+              onClose={() => setSwapTargetId(null)}
             />
           </div>
         </div>

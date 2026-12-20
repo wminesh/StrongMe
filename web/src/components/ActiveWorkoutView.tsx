@@ -12,6 +12,7 @@ import {
   Hourglass,
   RotateCcw,
   MoreHorizontal,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import {
@@ -47,6 +48,7 @@ export const ActiveWorkoutView: React.FC = () => {
     finishActiveWorkout,
     discardActiveWorkout,
     addExerciseToActiveWorkout,
+    swapExerciseInActiveWorkout,
     removeExerciseFromActiveWorkout,
     undoDeleteExercise,
     moveExerciseInActiveWorkout,
@@ -64,6 +66,7 @@ export const ActiveWorkoutView: React.FC = () => {
   } = useWorkoutStore();
 
   const [showAddPicker, setShowAddPicker] = useState(false);
+  const [swapTargetId, setSwapTargetId] = useState<string | null>(null);
   const [showFinishSheet, setShowFinishSheet] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
@@ -83,6 +86,11 @@ export const ActiveWorkoutView: React.FC = () => {
   };
 
   const exMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
+
+  const swapTargetExercise =
+    swapTargetId && activeWorkout
+      ? exMap.get(activeWorkout.exercises.find((e) => e.id === swapTargetId)?.exerciseID ?? '')
+      : undefined;
 
   if (!activeWorkout) return null;
 
@@ -271,6 +279,17 @@ export const ActiveWorkoutView: React.FC = () => {
                             >
                               <ArrowDown className="h-3.5 w-3.5 text-[var(--secondary)]" />
                               <span>Move Down</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSwapTargetId(wEx.id);
+                                setOpenMenuId(null);
+                              }}
+                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-[var(--cool-cyan)] hover:bg-[var(--subtle)]"
+                            >
+                              <ArrowLeftRight className="h-3.5 w-3.5" />
+                              <span>Swap Exercise</span>
                             </button>
                             <button
                               type="button"
@@ -551,6 +570,24 @@ export const ActiveWorkoutView: React.FC = () => {
                 setShowAddPicker(false);
               }}
               onClose={() => setShowAddPicker(false)}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Swap Exercise Picker Modal */}
+      {swapTargetId && (
+        <div className="fixed inset-0 z-50 overflow-y-auto bg-[var(--bg)] p-4 pt-safe-4 pb-safe-4">
+          <div className="mx-auto max-w-2xl">
+            <ExerciseLibraryView
+              selectionMode
+              title="Swap Exercise"
+              initialMuscleFilter={swapTargetExercise?.muscleGroup}
+              onSelect={(ex) => {
+                swapExerciseInActiveWorkout(swapTargetId, ex);
+                setSwapTargetId(null);
+              }}
+              onClose={() => setSwapTargetId(null)}
             />
           </div>
         </div>

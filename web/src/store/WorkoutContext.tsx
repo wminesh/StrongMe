@@ -71,6 +71,7 @@ interface WorkoutContextValue {
   clearWarmupFromActiveWorkout: () => void;
 
   addExerciseToActiveWorkout: (exercise: Exercise) => void;
+  swapExerciseInActiveWorkout: (workoutExerciseId: string, newExercise: Exercise) => void;
   removeExerciseFromActiveWorkout: (workoutExerciseId: string) => void;
   undoDeleteExercise: () => void;
   moveExerciseInActiveWorkout: (fromIndex: number, toIndex: number) => void;
@@ -703,31 +704,33 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }));
   }, [updateSnapshot]);
 
+  const buildSeededSetsForExercise = useCallback(
+    (workouts: Workout[], exercise: Exercise, fallbackCount: number): LoggedSet[] => {
+      for (const past of workouts) {
+        const match = past.exercises.find((e) => e.exerciseID === exercise.id);
+        if (match && match.sets.some((s) => s.completed)) {
+          return match.sets.map((s, idx) => ({
+            ...s,
+            id: crypto.randomUUID(),
+            position: idx,
+            completed: false,
+            isUserEdited: false,
+          }));
+        }
+      }
+      return Array.from({ length: Math.max(1, fallbackCount) }, (_, idx) =>
+        createEmptySet(idx, exercise.kind)
+      );
+    },
+    []
+  );
+
   const addExerciseToActiveWorkout = useCallback(
     (exercise: Exercise) => {
       updateSnapshot((prev) => {
         if (!prev.activeWorkout) return prev;
         const pos = prev.activeWorkout.exercises.length;
-        // Seed from last session if available
-        let seedSets: LoggedSet[] | null = null;
-        for (const past of prev.workouts) {
-          const match = past.exercises.find((e) => e.exerciseID === exercise.id);
-          if (match && match.sets.some((s) => s.completed)) {
-            seedSets = match.sets.map((s, idx) => ({
-              ...s,
-              id: crypto.randomUUID(),
-              position: idx,
-              completed: false,
-              isUserEdited: false,
-            }));
-            break;
-          }
-        }
-        const sets = seedSets ?? [
-          createEmptySet(0, exercise.kind),
-          createEmptySet(1, exercise.kind),
-          createEmptySet(2, exercise.kind),
-        ];
+        const sets = buildSeededSetsForExercise(prev.workouts, exercise, 3);
         const newEx: WorkoutExercise = {
           id: crypto.randomUUID(),
           exerciseID: exercise.id,
@@ -745,7 +748,37 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         };
       });
     },
-    [updateSnapshot]
+    [buildSeededSetsForExercise, updateSnapshot]
+  );
+
+  const swapExerciseInActiveWorkout = useCallback(
+    (workoutExerciseId: string, newExercise: Exercise) => {
+      updateSnapshot((prev) => {
+        if (!prev.activeWorkout) return prev;
+        return {
+          ...prev,
+          activeWorkout: {
+            ...prev.activeWorkout,
+            exercises: prev.activeWorkout.exercises.map((wEx) => {
+              if (wEx.id !== workoutExerciseId) return wEx;
+              const sets = buildSeededSetsForExercise(
+                prev.workouts,
+                newExercise,
+                Math.max(1, wEx.sets.length)
+              );
+              return {
+                ...wEx,
+                exerciseID: newExercise.id,
+                plannedSets: sets.length,
+                sets,
+                cardUnit: null,
+              };
+            }),
+          },
+        };
+      });
+    },
+    [buildSeededSetsForExercise, updateSnapshot]
   );
 
   const removeExerciseFromActiveWorkout = useCallback(
@@ -1281,6 +1314,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     removeWarmupItemFromActiveWorkout,
     clearWarmupFromActiveWorkout,
     addExerciseToActiveWorkout,
+    swapExerciseInActiveWorkout,
     removeExerciseFromActiveWorkout,
     undoDeleteExercise,
     moveExerciseInActiveWorkout,

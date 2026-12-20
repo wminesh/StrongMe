@@ -17,7 +17,7 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
-import { BodyMapSvg, type BodyMapPerspective } from './BodyMapSvg';
+import { BodyMapSvg } from './BodyMapSvg';
 import {
   ALL_MUSCLE_REGIONS,
   type EquipmentFilter,
@@ -44,8 +44,6 @@ import { useWorkoutStore } from '../store/WorkoutContext';
 import { ExerciseLibraryView } from './ExerciseLibraryView';
 import { ExerciseDetailModal } from './ExerciseDetailModal';
 
-type Perspective = BodyMapPerspective;
-
 const READINESS_LEVELS: { level: ReadinessLevel; desc: string }[] = [
   { level: 'Wrecked', desc: 'Minimal volume' },
   { level: 'Tired', desc: 'Reduced volume' },
@@ -64,7 +62,6 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
     startWorkoutWithExercises,
     createTemplate,
   } = useWorkoutStore();
-  const [perspective, setPerspective] = useState<Perspective>('Dual View');
   const [selectedRegions, setSelectedRegions] = useState<MuscleRegion[]>([]);
   const [inspectedRegion, setInspectedRegion] = useState<MuscleRegion | null>(null);
   const [readiness, setReadiness] = useState<ReadinessLevel>('Okay');
@@ -84,6 +81,11 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
   const [showFineTuneMuscles, setShowFineTuneMuscles] = useState(false);
 
   const exMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
+
+  const swapTargetExercise =
+    swapTargetId && previewPlan
+      ? exMap.get(previewPlan.exercises.find((e) => e.id === swapTargetId)?.exerciseID ?? '')
+      : undefined;
 
   const recovery = useMemo(
     () => calculateRegionRecovery(workouts, exercises),
@@ -369,6 +371,8 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
             <div className="mx-auto max-w-2xl">
               <ExerciseLibraryView
                 selectionMode
+                title="Swap Exercise"
+                initialMuscleFilter={swapTargetExercise?.muscleGroup}
                 onSelect={handleSwapExercise}
                 onClose={() => setSwapTargetId(null)}
               />
@@ -392,41 +396,23 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
         </div>
       )}
 
-      {/* Perspective & Legend */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="inline-flex rounded-xl bg-[var(--subtle)] p-1">
-          {(['Dual View', 'Anterior', 'Posterior'] as Perspective[]).map((p) => (
-            <button
-              key={p}
-              onClick={() => setPerspective(p)}
-              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                perspective === p
-                  ? 'bg-[var(--card)] text-[var(--text)] shadow-sm'
-                  : 'text-[var(--secondary)] hover:text-[var(--text)]'
-              }`}
-            >
-              {p}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[var(--secondary)]">
-          {(['Ready', 'Almost Ready', 'Recovering', 'Neglected'] as const).map((st) => (
-            <span key={st} className="inline-flex items-center gap-1.5">
-              <span
-                className="h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: RECOVERY_COLORS[st] }}
-              />
-              {st}
-            </span>
-          ))}
-        </div>
+      {/* Recovery Legend */}
+      <div className="flex flex-wrap items-center justify-center gap-3.5 text-[11px] text-[var(--secondary)]">
+        {(['Ready', 'Almost Ready', 'Recovering', 'Neglected'] as const).map((st) => (
+          <span key={st} className="inline-flex items-center gap-1.5">
+            <span
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: RECOVERY_COLORS[st] }}
+            />
+            {st}
+          </span>
+        ))}
       </div>
 
       {/* SVG Anatomical Map */}
       <div className="relative flex flex-col items-center rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-5">
         <BodyMapSvg
-          perspective={perspective}
+          perspective="Dual View"
           onRegionClick={setInspectedRegion}
           getRegionStyle={(region) => {
             const isSelected = selectedRegions.includes(region);

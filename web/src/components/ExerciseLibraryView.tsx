@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Search, Plus, Info, Check, X, Star, Archive } from 'lucide-react';
 import type { Exercise, ExerciseKind } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
@@ -17,9 +17,11 @@ const EXERCISE_KINDS: ExerciseKind[] = [
 
 export const ExerciseLibraryView: React.FC<{
   selectionMode?: boolean;
+  initialMuscleFilter?: string;
+  title?: string;
   onSelect?: (ex: Exercise) => void;
   onClose?: () => void;
-}> = ({ selectionMode = false, onSelect, onClose }) => {
+}> = ({ selectionMode = false, initialMuscleFilter, title, onSelect, onClose }) => {
   const {
     exercises,
     workouts,
@@ -29,8 +31,12 @@ export const ExerciseLibraryView: React.FC<{
     addCustomExercise,
   } = useWorkoutStore();
   const [search, setSearch] = useState('');
-  const [muscleFilter, setMuscleFilter] = useState('All');
+  const [muscleFilter, setMuscleFilter] = useState(initialMuscleFilter ?? 'All');
   const [equipmentFilter, setEquipmentFilter] = useState('All');
+
+  useEffect(() => {
+    setMuscleFilter(initialMuscleFilter ?? 'All');
+  }, [initialMuscleFilter]);
   const [starredOnly, setStarredOnly] = useState(false);
   const [showArchived, setShowArchived] = useState(false);
   const [detailEx, setDetailEx] = useState<Exercise | null>(null);
@@ -98,7 +104,7 @@ export const ExerciseLibraryView: React.FC<{
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-extrabold tracking-tight">
-          {selectionMode ? 'Add Exercise' : 'Exercises'}
+          {title ?? (selectionMode ? 'Add Exercise' : 'Exercises')}
         </h1>
         <div className="flex items-center gap-2">
           <button
