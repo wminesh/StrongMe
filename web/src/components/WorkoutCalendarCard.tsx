@@ -312,7 +312,7 @@ export const WorkoutCalendarCard: React.FC<WorkoutCalendarCardProps> = ({
           <div className="mt-3 space-y-3">
             {selectedWorkouts.map((w) => {
               const recaps = buildSummaryRecaps(w, exercises, workouts, weightUnit);
-              const vol = Math.round(totalVolume(w, weightUnit));
+              const vol = Math.round(totalVolume(w, weightUnit, exercises));
               const durationSec = w.endedAt
                 ? Math.max(
                     0,

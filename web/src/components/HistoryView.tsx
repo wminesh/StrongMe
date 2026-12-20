@@ -141,7 +141,7 @@ export const HistoryView: React.FC = () => {
 
           <div className="divide-y divide-[var(--card-border)] rounded-2xl border border-[var(--card-border)] bg-[var(--card)]">
           {workouts.map((w) => {
-            const vol = totalVolume(w, weightUnit);
+            const vol = totalVolume(w, weightUnit, exercises);
             const completedSets = w.exercises.reduce(
               (acc, ex) => acc + ex.sets.filter((s) => s.completed).length,
               0

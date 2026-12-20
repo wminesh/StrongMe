@@ -177,11 +177,18 @@ export function calculateProgress(workout: Workout): WorkoutProgress {
   };
 }
 
-export function totalVolume(workout: Workout, unit: WeightUnit): number {
+export function totalVolume(
+  workout: Workout,
+  unit: WeightUnit,
+  exercises?: Exercise[]
+): number {
+  const exMap = exercises ? new Map(exercises.map((e) => [e.id, e])) : null;
   let total = 0;
   for (const ex of workout.exercises) {
+    const kind = exMap?.get(ex.exerciseID)?.kind;
+    if (kind === 'Assisted bodyweight') continue;
     for (const set of ex.sets) {
-      if (set.completed && set.weight != null && set.reps != null && set.reps > 0) {
+      if (set.completed && set.weight != null && set.weight > 0 && set.reps != null && set.reps > 0) {
         total += set.weight * unitMultiplier(unit) * set.reps;
       }
     }
@@ -198,6 +205,39 @@ export interface ExerciseSummaryRecap {
   isRecord: boolean;
 }
 
+function compareSetsForKind(a: LoggedSet, b: LoggedSet, kind: ExerciseKind): number {
+  switch (kind) {
+    case 'Duration':
+      return (a.duration ?? 0) - (b.duration ?? 0);
+    case 'Distance & duration':
+      return (a.distance ?? 0) - (b.distance ?? 0) || (a.duration ?? 0) - (b.duration ?? 0);
+    case 'Weight & duration':
+      return (a.weight ?? 0) - (b.weight ?? 0) || (a.duration ?? 0) - (b.duration ?? 0);
+    case 'Assisted bodyweight':
+      return (b.weight ?? 0) - (a.weight ?? 0) || (a.reps ?? 0) - (b.reps ?? 0);
+    case 'Bodyweight':
+    case 'Weight & reps':
+    default:
+      return (a.weight ?? 0) - (b.weight ?? 0) || (a.reps ?? 0) - (b.reps ?? 0);
+  }
+}
+
+function hasNonZeroEffort(set: LoggedSet, kind: ExerciseKind): boolean {
+  switch (kind) {
+    case 'Duration':
+      return (set.duration ?? 0) > 0;
+    case 'Distance & duration':
+      return (set.distance ?? 0) > 0 || (set.duration ?? 0) > 0;
+    case 'Weight & duration':
+      return (set.weight ?? 0) > 0 || (set.duration ?? 0) > 0;
+    case 'Bodyweight':
+    case 'Assisted bodyweight':
+    case 'Weight & reps':
+    default:
+      return (set.weight ?? 0) > 0 || (set.reps ?? 0) > 0;
+  }
+}
+
 export function buildSummaryRecaps(
   workout: Workout,
   exercises: Exercise[],
@@ -209,53 +249,36 @@ export function buildSummaryRecaps(
   for (const wEx of workout.exercises) {
     const ex = exercises.find((e) => e.id === wEx.exerciseID);
     const exerciseName = ex?.name ?? 'Exercise';
+    const kind: ExerciseKind = ex?.kind ?? 'Weight & reps';
     const completedSets = wEx.sets.filter((s) => s.completed);
     if (completedSets.length === 0) continue;
 
-    let bestSet: LoggedSet | null = null;
-    let bestWeight = -1;
-    let bestReps = -1;
-    let bestDistance = -1;
-    let bestDuration = -1;
-
-    for (const s of completedSets) {
-      const w = s.weight ?? 0;
-      const r = s.reps ?? 0;
-      const dist = s.distance ?? 0;
-      const dur = s.duration ?? 0;
-
-      if (s.weight != null || s.reps != null) {
-        if (w > bestWeight || (w === bestWeight && r > bestReps)) {
-          bestWeight = w;
-          bestReps = r;
-          bestSet = s;
-        }
-      } else if (s.distance != null || s.duration != null) {
-        if (dist > bestDistance || (dist === bestDistance && dur > bestDuration)) {
-          bestDistance = dist;
-          bestDuration = dur;
-          bestSet = s;
-        }
+    let bestSet: LoggedSet = completedSets[0];
+    for (let i = 1; i < completedSets.length; i++) {
+      if (compareSetsForKind(completedSets[i], bestSet, kind) > 0) {
+        bestSet = completedSets[i];
       }
     }
 
-    const bestSummary = bestSet
-      ? formatSetFull(bestSet, unit, ex?.kind)
-      : `${completedSets.length} sets completed`;
+    const bestSummary = formatSetFull(bestSet, unit, kind);
 
-    let pastBestWeight = 0;
+    let pastBestSet: LoggedSet | null = null;
     for (const past of pastWorkouts) {
       if (past.id === workout.id) continue;
       for (const pEx of past.exercises) {
-        if (pEx.exerciseID === wEx.exerciseID) {
-          for (const pSet of pEx.sets) {
-            if (pSet.completed && pSet.weight != null && pSet.weight > pastBestWeight) {
-              pastBestWeight = pSet.weight;
-            }
+        if (pEx.exerciseID !== wEx.exerciseID) continue;
+        for (const pSet of pEx.sets) {
+          if (!pSet.completed) continue;
+          if (!pastBestSet || compareSetsForKind(pSet, pastBestSet, kind) > 0) {
+            pastBestSet = pSet;
           }
         }
       }
     }
+
+    const isRecord = pastBestSet
+      ? compareSetsForKind(bestSet, pastBestSet, kind) > 0
+      : hasNonZeroEffort(bestSet, kind);
 
     recaps.push({
       id: wEx.id,
@@ -263,7 +286,7 @@ export function buildSummaryRecaps(
       completedSetsCount: completedSets.length,
       plannedSetsCount: wEx.sets.length,
       bestSetSummary: bestSummary,
-      isRecord: bestWeight > 0 && bestWeight > pastBestWeight,
+      isRecord,
     });
   }
 
@@ -309,6 +332,7 @@ export function formatSetCompact(
     return `${formatWeightNumber(set.weight, unit)}×${set.reps}`;
   }
   if (set.reps != null) return `${set.reps} reps`;
+  if (set.weight != null) return formatWeightNumber(set.weight, unit);
   if (set.distance != null) return `${set.distance.toFixed(1)}km`;
   return '–';
 }
@@ -339,6 +363,7 @@ export function formatSetFull(
     return `${formatWeight(set.weight, unit)} × ${set.reps} reps`;
   }
   if (set.reps != null) return `${set.reps} reps`;
+  if (set.weight != null) return formatWeight(set.weight, unit);
   if (set.distance != null) return `${set.distance.toFixed(1)} km`;
   return '–';
 }

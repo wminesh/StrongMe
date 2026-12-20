@@ -942,8 +942,8 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
                       ...nextSets[i],
                       weight: first.weight,
                       reps: first.reps,
-                      distance: first.distance ?? nextSets[i].distance,
-                      duration: first.duration ?? nextSets[i].duration,
+                      distance: first.distance,
+                      duration: first.duration,
                     };
                   }
                 }

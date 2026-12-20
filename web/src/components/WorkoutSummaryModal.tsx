@@ -24,7 +24,7 @@ export const WorkoutSummaryModal: React.FC = () => {
 
   if (!showSavedSummary) return null;
 
-  const vol = totalVolume(showSavedSummary, weightUnit);
+  const vol = totalVolume(showSavedSummary, weightUnit, exercises);
   const durationSec = showSavedSummary.endedAt
     ? Math.max(
         0,
