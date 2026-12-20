@@ -94,7 +94,7 @@ export const ExerciseLibraryView: React.FC<{
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-extrabold tracking-tight">
@@ -121,22 +121,22 @@ export const ExerciseLibraryView: React.FC<{
 
       {/* Search */}
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--secondary)]" />
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--secondary)]" />
         <input
           type="text"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search exercises, muscles, equipment..."
-          className="w-full rounded-2xl border border-[var(--card-border)] bg-[var(--card)] py-2.5 pl-10 pr-4 text-sm text-[var(--text)] placeholder:text-[var(--secondary)] focus:border-[#ff591f] focus:outline-none"
+          className="w-full rounded-2xl border border-[var(--card-border)] bg-[var(--card)] py-3 pl-11 pr-4 text-sm text-[var(--text)] placeholder:text-[var(--secondary)] focus:border-[#ff591f] focus:outline-none"
         />
       </div>
 
       {/* Filters */}
-      <div className="flex gap-2 overflow-x-auto pb-1">
+      <div className="flex gap-2.5 overflow-x-auto pb-1">
         <select
           value={muscleFilter}
           onChange={(e) => setMuscleFilter(e.target.value)}
-          className="rounded-full border border-[var(--card-border)] bg-[var(--card)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text)]"
+          className="rounded-full border border-[var(--card-border)] bg-[var(--card)] px-4 py-2 text-xs font-semibold text-[var(--text)]"
         >
           {muscles.map((m) => (
             <option key={m} value={m}>
@@ -148,7 +148,7 @@ export const ExerciseLibraryView: React.FC<{
         <select
           value={equipmentFilter}
           onChange={(e) => setEquipmentFilter(e.target.value)}
-          className="rounded-full border border-[var(--card-border)] bg-[var(--card)] px-3.5 py-1.5 text-xs font-semibold text-[var(--text)]"
+          className="rounded-full border border-[var(--card-border)] bg-[var(--card)] px-4 py-2 text-xs font-semibold text-[var(--text)]"
         >
           {equipments.map((eq) => (
             <option key={eq} value={eq}>
@@ -160,7 +160,7 @@ export const ExerciseLibraryView: React.FC<{
         <button
           type="button"
           onClick={() => setStarredOnly((v) => !v)}
-          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition ${
             starredOnly
               ? 'border-[var(--record-gold-text)] bg-[#ffcc1a]/15 text-[var(--record-gold-text)]'
               : 'border-[var(--card-border)] bg-[var(--card)] text-[var(--secondary)]'
@@ -174,7 +174,7 @@ export const ExerciseLibraryView: React.FC<{
           <button
             type="button"
             onClick={() => setShowArchived((v) => !v)}
-            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold transition ${
               showArchived
                 ? 'border-[#ff591f] bg-[#ff591f]/15 text-[#ff591f]'
                 : 'border-[var(--card-border)] bg-[var(--card)] text-[var(--secondary)]'
@@ -192,10 +192,10 @@ export const ExerciseLibraryView: React.FC<{
           No matching exercises found.
         </div>
       ) : (
-        <div className="space-y-4">
+        <div className="space-y-6">
           {grouped.map(([letter, items]) => (
             <div key={letter}>
-              <div className="mb-1.5 px-1 text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
+              <div className="mb-2 px-1 text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
                 {letter}
               </div>
               <div className="divide-y divide-[var(--card-border)] rounded-2xl border border-[var(--card-border)] bg-[var(--card)]">
@@ -209,11 +209,11 @@ export const ExerciseLibraryView: React.FC<{
                         if (selectionMode && onSelect) onSelect(ex);
                         else setDetailEx(ex);
                       }}
-                      className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 transition hover:bg-[var(--subtle)]/50"
+                      className="flex cursor-pointer items-center justify-between gap-3 px-5 py-3.5 transition hover:bg-[var(--subtle)]/50"
                     >
                       <div className="min-w-0">
                         <div className="truncate font-semibold text-[var(--text)]">{ex.name}</div>
-                        <div className="text-xs text-[var(--secondary)]">
+                        <div className="mt-0.5 text-xs text-[var(--secondary)]">
                           {ex.muscleGroup} · {ex.equipment}
                           {ex.isCustom && (
                             <span className="ml-2 rounded bg-[#ff591f]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#ff591f]">
@@ -222,7 +222,7 @@ export const ExerciseLibraryView: React.FC<{
                           )}
                         </div>
                         {bestLast && (
-                          <div className="mt-0.5 tabular-nums text-xs font-medium text-[var(--cool-cyan)]">
+                          <div className="mt-1 tabular-nums text-xs font-medium text-[var(--cool-cyan)]">
                             Last: {formatSetFull(bestLast, weightUnit, ex.kind)}
                           </div>
                         )}

@@ -24,7 +24,7 @@ export const HistoryView: React.FC = () => {
   const [selected, setSelected] = useState<Workout | null>(null);
   const [savedToast, setSavedToast] = useState(false);
   const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
-  const [showBodyMap, setShowBodyMap] = useState(true);
+  const [showBodyMap, setShowBodyMap] = useState(false);
   const [inspectedRegion, setInspectedRegion] = useState<MuscleRegion | null>(null);
 
   const exMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
@@ -50,7 +50,7 @@ export const HistoryView: React.FC = () => {
   const inspectedRecovery = inspectedRegion ? overallRecovery[inspectedRegion] : null;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <h1 className="text-3xl font-extrabold tracking-tight">History</h1>
 
       {workouts.length === 0 ? (
@@ -67,7 +67,7 @@ export const HistoryView: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowBodyMap((v) => !v)}
-              className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+              className="flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left"
             >
               <div>
                 <div className="text-sm font-bold text-[var(--text)]">Body Map</div>
@@ -81,7 +81,7 @@ export const HistoryView: React.FC = () => {
             </button>
 
             {showBodyMap && (
-              <div className="border-t border-[var(--card-border)] px-4 py-3.5 space-y-3">
+              <div className="border-t border-[var(--card-border)] px-5 py-4 space-y-3.5">
                 <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-[var(--secondary)]">
                   {(['Ready', 'Almost Ready', 'Recovering', 'Neglected'] as const).map((st) => (
                     <span key={st} className="inline-flex items-center gap-1.5">
@@ -152,55 +152,22 @@ export const HistoryView: React.FC = () => {
               year: 'numeric',
             });
 
-            const impacts = summarizeWorkoutMuscleImpact(w, exercises, overallRecovery);
-            const visibleImpacts = impacts.slice(0, 3);
-            const extraCount = impacts.length - visibleImpacts.length;
-
             return (
               <div
                 key={w.id}
                 onClick={() => setSelected(w)}
-                className="flex cursor-pointer items-start justify-between gap-3 px-4 py-3.5 transition hover:bg-[var(--subtle)]/50"
+                className="flex cursor-pointer items-center justify-between gap-3 px-5 py-4 transition hover:bg-[var(--subtle)]/50"
               >
                 <div className="min-w-0">
                   <div className="truncate font-bold text-[var(--text)]">
                     {w.name || 'Workout'}
                   </div>
-                  <div className="mt-0.5 tabular-nums text-xs text-[var(--secondary)]">
+                  <div className="mt-1 tabular-nums text-xs text-[var(--secondary)]">
                     {w.exercises.length} exercises · {completedSets} sets ·{' '}
                     {Math.round(vol).toLocaleString()} {weightUnit}
                   </div>
-                  {visibleImpacts.length > 0 && (
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      {visibleImpacts.map((imp) => {
-                        const color = RECOVERY_COLORS[imp.currentState];
-                        return (
-                          <span
-                            key={imp.region}
-                            className="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-medium"
-                            style={{
-                              borderColor: `${color}66`,
-                              backgroundColor: `${color}1a`,
-                              color,
-                            }}
-                          >
-                            <span
-                              className="h-1.5 w-1.5 rounded-full"
-                              style={{ backgroundColor: color }}
-                            />
-                            {imp.region} · {imp.currentReadinessPercent}%
-                          </span>
-                        );
-                      })}
-                      {extraCount > 0 && (
-                        <span className="rounded-full border border-[var(--card-border)] bg-[var(--subtle)] px-2 py-0.5 text-[11px] text-[var(--secondary)]">
-                          +{extraCount} more
-                        </span>
-                      )}
-                    </div>
-                  )}
                 </div>
-                <div className="flex shrink-0 items-center gap-2 pt-0.5 text-xs text-[var(--secondary)]">
+                <div className="flex shrink-0 items-center gap-2 text-xs text-[var(--secondary)]">
                   <span className="tabular-nums">{dateStr}</span>
                   <ChevronRight className="h-4 w-4" />
                 </div>
@@ -213,7 +180,7 @@ export const HistoryView: React.FC = () => {
 
       {selected && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 p-0 pt-[env(safe-area-inset-top,0px)] sm:items-center sm:p-4">
-          <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-[var(--card-border)] bg-[var(--card)] p-5 sm:rounded-3xl">
+          <div className="max-h-[88vh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-[var(--card-border)] bg-[var(--card)] p-6 sm:rounded-3xl">
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-xl font-bold">{selected.name || 'Workout'}</h2>
@@ -274,7 +241,7 @@ export const HistoryView: React.FC = () => {
             </div>
 
             {selectedImpacts.length > 0 && (
-              <div className="mt-4 space-y-2 rounded-2xl border border-[var(--card-border)] bg-[var(--subtle)] p-3.5">
+              <div className="mt-5 space-y-2.5 rounded-2xl border border-[var(--card-border)] bg-[var(--subtle)] p-4">
                 <div className="flex flex-wrap items-center justify-between gap-1">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-[var(--secondary)]">
                     Body Map Impact
@@ -310,7 +277,7 @@ export const HistoryView: React.FC = () => {
               </div>
             )}
 
-            <div className="mt-5 space-y-3">
+            <div className="mt-6 space-y-3.5">
               {selected.exercises.map((wEx) => {
                 const ex = exMap.get(wEx.exerciseID);
                 const doneSets = wEx.sets.filter((s) => s.completed);
@@ -321,7 +288,7 @@ export const HistoryView: React.FC = () => {
                 return (
                   <div
                     key={wEx.id}
-                    className="rounded-2xl border border-[var(--card-border)] bg-[var(--subtle)] p-3.5"
+                    className="rounded-2xl border border-[var(--card-border)] bg-[var(--subtle)] p-4"
                   >
                     <div className="flex items-center gap-2">
                       <div className="font-semibold">{ex?.name ?? 'Exercise'}</div>
@@ -357,11 +324,11 @@ export const HistoryView: React.FC = () => {
                         </span>
                       )}
                     </div>
-                    <div className="mt-2 space-y-1">
+                    <div className="mt-3 space-y-1.5">
                       {doneSets.map((s, idx) => (
                         <div
                           key={s.id}
-                          className="flex items-center justify-between text-xs tabular-nums"
+                          className="flex items-center justify-between py-0.5 text-xs tabular-nums"
                         >
                           <span className="text-[var(--secondary)]">Set {idx + 1}</span>
                           <span className="font-medium text-[var(--text)]">

@@ -21,8 +21,8 @@ const AppShell: React.FC = () => {
     : 0;
 
   return (
-    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] pb-[calc(env(safe-area-inset-bottom,0px)+7rem)]">
-      <div className="mx-auto max-w-2xl px-4 pt-safe-5">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)] pb-[calc(env(safe-area-inset-bottom,0px)+7.5rem)]">
+      <div className="mx-auto max-w-2xl px-5 pt-safe-5 sm:px-6">
         {tab === 'workout' && <TrainHomeView onOpenHistory={() => setTab('history')} />}
         {tab === 'history' && <HistoryView />}
         {tab === 'exercises' && <ExerciseLibraryView />}
@@ -31,10 +31,10 @@ const AppShell: React.FC = () => {
 
       {/* Minimized Active Workout Mini-Bar */}
       {activeWorkout && isMinimized && progress && (
-        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+4.75rem)] z-30 px-4">
+        <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom,0px)+5.25rem)] z-30 px-5 sm:px-6">
           <button
             onClick={() => setIsMinimized(false)}
-            className="mx-auto flex w-full max-w-2xl items-center justify-between rounded-2xl border border-[#ff591f]/40 bg-[var(--card)] px-4 py-3 shadow-xl"
+            className="mx-auto flex w-full max-w-2xl items-center justify-between rounded-2xl border border-[#ff591f]/40 bg-[var(--card)] px-4 py-3.5 shadow-xl"
           >
             <div className="flex items-center gap-3 min-w-0">
               <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-[#ff591f]" />
@@ -57,7 +57,7 @@ const AppShell: React.FC = () => {
       )}
 
       {/* Bottom Tab Bar */}
-      <nav className="fixed inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom,0px))] z-20 px-4">
+      <nav className="fixed inset-x-0 bottom-[max(0.875rem,env(safe-area-inset-bottom,0px))] z-20 px-5 sm:px-6">
         <div className="mx-auto grid max-w-md grid-cols-4 rounded-full border border-[var(--card-border)] bg-[var(--card)]/95 p-1.5 shadow-2xl backdrop-blur-md">
           {(
             [
@@ -72,7 +72,7 @@ const AppShell: React.FC = () => {
               <button
                 key={id}
                 onClick={() => setTab(id)}
-                className={`flex flex-col items-center justify-center gap-0.5 rounded-full py-1.5 transition ${
+                className={`flex flex-col items-center justify-center gap-1 rounded-full py-2 transition ${
                   active ? 'bg-[var(--subtle)] text-[var(--cool-cyan)]' : 'text-[var(--secondary)]'
                 }`}
               >

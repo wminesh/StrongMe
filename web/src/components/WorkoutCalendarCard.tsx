@@ -164,7 +164,7 @@ export const WorkoutCalendarCard: React.FC<WorkoutCalendarCardProps> = ({
         cursorDate.getFullYear() !== new Date().getFullYear();
 
   return (
-    <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4">
+    <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-5">
       {/* Header */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
@@ -200,7 +200,7 @@ export const WorkoutCalendarCard: React.FC<WorkoutCalendarCardProps> = ({
       </div>
 
       {/* Period Navigation */}
-      <div className="mt-3 flex items-center justify-between">
+      <div className="mt-4 flex items-center justify-between">
         <button
           type="button"
           onClick={handlePrev}
@@ -221,7 +221,7 @@ export const WorkoutCalendarCard: React.FC<WorkoutCalendarCardProps> = ({
       </div>
 
       {/* Weekday Labels */}
-      <div className="mt-2 grid grid-cols-7 gap-1 text-center">
+      <div className="mt-2.5 grid grid-cols-7 gap-1.5 text-center">
         {WEEKDAY_LABELS.map((label) => (
           <div
             key={label}
@@ -233,7 +233,7 @@ export const WorkoutCalendarCard: React.FC<WorkoutCalendarCardProps> = ({
       </div>
 
       {/* Calendar Grid (Week or Month) */}
-      <div className="grid grid-cols-7 gap-1">
+      <div className="grid grid-cols-7 gap-1.5">
         {(viewMode === 'week' ? weekDays : monthGridDays).map((day) => {
           const key = toLocalDateKey(day);
           const dayWorkouts = workoutsByDay.get(key) ?? [];
@@ -253,7 +253,7 @@ export const WorkoutCalendarCard: React.FC<WorkoutCalendarCardProps> = ({
                   setCursorDate(new Date(day.getFullYear(), day.getMonth(), 1));
                 }
               }}
-              className={`relative flex flex-col items-center justify-center rounded-xl py-2 transition ${
+              className={`relative flex flex-col items-center justify-center rounded-xl py-2.5 transition ${
                 isSelected
                   ? 'bg-[#ff591f] text-white shadow-sm'
                   : isToday
@@ -283,7 +283,7 @@ export const WorkoutCalendarCard: React.FC<WorkoutCalendarCardProps> = ({
       </div>
 
       {/* Selected Day Exercise Summary */}
-      <div className="mt-3.5 border-t border-[var(--card-border)] pt-3">
+      <div className="mt-4 border-t border-[var(--card-border)] pt-4">
         <div className="flex items-center justify-between gap-2">
           <div className="text-xs font-bold text-[var(--text)]">
             {isSelectedToday ? 'Today · ' : ''}
@@ -309,7 +309,7 @@ export const WorkoutCalendarCard: React.FC<WorkoutCalendarCardProps> = ({
             No workouts logged on this day.
           </p>
         ) : (
-          <div className="mt-2.5 space-y-2.5">
+          <div className="mt-3 space-y-3">
             {selectedWorkouts.map((w) => {
               const recaps = buildSummaryRecaps(w, exercises, workouts, weightUnit);
               const vol = Math.round(totalVolume(w, weightUnit));
@@ -323,7 +323,7 @@ export const WorkoutCalendarCard: React.FC<WorkoutCalendarCardProps> = ({
               return (
                 <div
                   key={w.id}
-                  className="rounded-xl border border-[var(--card-border)] bg-[var(--subtle)]/60 p-3"
+                  className="rounded-xl bg-[var(--subtle)]/55 p-4"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
@@ -361,11 +361,11 @@ export const WorkoutCalendarCard: React.FC<WorkoutCalendarCardProps> = ({
                   </div>
 
                   {recaps.length > 0 ? (
-                    <ul className="mt-2.5 divide-y divide-[var(--card-border)]/60">
+                    <ul className="mt-3 divide-y divide-[var(--card-border)]/60">
                       {recaps.map((recap) => (
                         <li
                           key={recap.id}
-                          className="flex items-center justify-between gap-2 py-1.5 text-xs first:pt-0 last:pb-0"
+                          className="flex items-center justify-between gap-2 py-2 text-xs first:pt-0 last:pb-0"
                         >
                           <span className="truncate font-semibold text-[var(--text)]">
                             {recap.exerciseName}

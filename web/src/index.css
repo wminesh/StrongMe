@@ -46,6 +46,7 @@ body {
   background-color: var(--bg);
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
   margin: 0;
   padding: 0;
   overscroll-behavior-y: none;

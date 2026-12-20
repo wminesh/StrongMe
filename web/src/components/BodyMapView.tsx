@@ -14,6 +14,8 @@ import {
   Star,
   Info,
   Flame,
+  ChevronDown,
+  ChevronUp,
 } from 'lucide-react';
 import { BodyMapSvg, type BodyMapPerspective } from './BodyMapSvg';
 import {
@@ -79,6 +81,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
   const [swapTargetId, setSwapTargetId] = useState<string | null>(null);
   const [savedAsRoutine, setSavedAsRoutine] = useState(false);
   const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
+  const [showFineTuneMuscles, setShowFineTuneMuscles] = useState(false);
 
   const exMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
 
@@ -381,7 +384,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {fatigue.isHighFatigue && fatigue.alertMessage && (
         <div className="flex items-start gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-[var(--warmup-amber)]">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-[var(--warmup-amber)]" />
@@ -421,7 +424,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
       </div>
 
       {/* SVG Anatomical Map */}
-      <div className="relative flex flex-col items-center rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4">
+      <div className="relative flex flex-col items-center rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-5">
         <BodyMapSvg
           perspective={perspective}
           onRegionClick={setInspectedRegion}
@@ -491,7 +494,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
 
       {/* Quick Split Shortcuts */}
       <div>
-        <div className="mb-1.5 flex items-center justify-between">
+        <div className="mb-2 flex items-center justify-between">
           <span className="text-xs font-semibold uppercase tracking-wider text-[var(--secondary)]">
             Target Muscles ({selectedRegions.length || 'Auto'})
           </span>
@@ -504,36 +507,52 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
             </button>
           )}
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="flex flex-wrap gap-2">
           {SPLITS.map((sp) => (
             <button
               key={sp}
               onClick={() => applySplit(sp)}
-              className="rounded-full border border-[var(--card-border)] bg-[var(--card)] px-3 py-1 text-xs font-medium hover:border-[#ff591f]"
+              className="rounded-full border border-[var(--card-border)] bg-[var(--card)] px-3.5 py-1.5 text-xs font-medium hover:border-[#ff591f]"
             >
               {sp}
             </button>
           ))}
         </div>
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {ALL_MUSCLE_REGIONS.map((r) => {
-            const active = selectedRegions.includes(r);
-            return (
-              <button
-                key={r}
-                onClick={() => toggleRegion(r)}
-                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
-                  active
-                    ? 'bg-[#ff591f] text-white'
-                    : 'bg-[var(--subtle)] text-[var(--secondary)] hover:text-[var(--text)]'
-                }`}
-              >
-                {active && <Check className="h-3 w-3" />}
-                {r}
-              </button>
-            );
-          })}
-        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowFineTuneMuscles((v) => !v)}
+          className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--secondary)] hover:text-[var(--text)]"
+        >
+          {showFineTuneMuscles ? (
+            <ChevronUp className="h-3.5 w-3.5" />
+          ) : (
+            <ChevronDown className="h-3.5 w-3.5" />
+          )}
+          <span>Fine-tune muscles ({ALL_MUSCLE_REGIONS.length})</span>
+        </button>
+
+        {showFineTuneMuscles && (
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {ALL_MUSCLE_REGIONS.map((r) => {
+              const active = selectedRegions.includes(r);
+              return (
+                <button
+                  key={r}
+                  onClick={() => toggleRegion(r)}
+                  className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-medium transition ${
+                    active
+                      ? 'bg-[#ff591f] text-white'
+                      : 'bg-[var(--subtle)] text-[var(--secondary)] hover:text-[var(--text)]'
+                  }`}
+                >
+                  {active && <Check className="h-3 w-3" />}
+                  {r}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {recoveringTargets.length > 0 && (
           <div className="mt-2.5 flex items-start gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-[var(--warmup-amber)]">
@@ -550,15 +569,15 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
       </div>
 
       {/* Readiness & Equipment */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 gap-3.5">
         <div>
-          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--secondary)]">
+          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--secondary)]">
             Readiness
           </label>
           <select
             value={readiness}
             onChange={(e) => setReadiness(e.target.value as ReadinessLevel)}
-            className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--text)]"
+            className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2.5 text-sm text-[var(--text)]"
           >
             {READINESS_LEVELS.map((r) => (
               <option key={r.level} value={r.level}>
@@ -569,13 +588,13 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
         </div>
 
         <div>
-          <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[var(--secondary)]">
+          <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[var(--secondary)]">
             Equipment
           </label>
           <select
             value={equipment}
             onChange={(e) => setEquipment(e.target.value as EquipmentFilter)}
-            className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2 text-sm text-[var(--text)]"
+            className="w-full rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2.5 text-sm text-[var(--text)]"
           >
             {EQUIPMENT.map((eq) => (
               <option key={eq} value={eq}>
@@ -587,7 +606,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
       </div>
 
       {/* Starred Gym Machines / Exercises */}
-      <div className="flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2.5">
+      <div className="flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-3.5">
         <div className="flex items-center gap-2 text-xs">
           <Star className="h-3.5 w-3.5 fill-[#ffcc1a] text-[var(--record-gold-text)]" />
           <span>
@@ -614,7 +633,7 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
       </div>
 
       {/* Include Warm-Up toggle */}
-      <div className="flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-3 py-2.5">
+      <div className="flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-3.5">
         <div className="flex items-center gap-2 text-xs">
           <Flame className="h-4 w-4 text-[var(--warmup-amber)]" />
           <div>

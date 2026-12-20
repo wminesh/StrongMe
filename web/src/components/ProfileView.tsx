@@ -146,20 +146,20 @@ export const ProfileView: React.FC = () => {
   const clientReady = Boolean(getSupabaseClient());
 
   return (
-    <div className="space-y-6 pb-8">
+    <div className="space-y-7 pb-8">
       <h1 className="text-3xl font-extrabold tracking-tight">Profile</h1>
 
       {/* Stats */}
       <section>
-        <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
+        <div className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
           Stats
         </div>
         <div className="divide-y divide-[var(--card-border)] rounded-2xl border border-[var(--card-border)] bg-[var(--card)]">
-          <div className="flex items-center justify-between px-4 py-3.5 text-sm">
+          <div className="flex items-center justify-between px-5 py-4 text-sm">
             <span>Workouts completed</span>
             <span className="tabular-nums font-bold text-[var(--secondary)]">{workouts.length}</span>
           </div>
-          <div className="flex items-center justify-between px-4 py-3.5 text-sm">
+          <div className="flex items-center justify-between px-5 py-4 text-sm">
             <span>Sets logged</span>
             <span className="tabular-nums font-bold text-[var(--secondary)]">
               {totalSetsLogged}
@@ -170,11 +170,11 @@ export const ProfileView: React.FC = () => {
 
       {/* Logging Preferences */}
       <section>
-        <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
+        <div className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
           Logging Preferences
         </div>
         <div className="divide-y divide-[var(--card-border)] rounded-2xl border border-[var(--card-border)] bg-[var(--card)]">
-          <div className="flex items-center justify-between px-4 py-3 text-sm">
+          <div className="flex items-center justify-between px-5 py-4 text-sm">
             <span>Default Weight Unit</span>
             <select
               value={weightUnit}
@@ -186,7 +186,7 @@ export const ProfileView: React.FC = () => {
             </select>
           </div>
 
-          <div className="flex items-center justify-between px-4 py-3 text-sm">
+          <div className="flex items-center justify-between px-5 py-4 text-sm">
             <span>Show RPE (Rate of Perceived Exertion)</span>
             <button
               onClick={() => setRpeEnabled(!rpeEnabled)}
@@ -202,7 +202,7 @@ export const ProfileView: React.FC = () => {
             </button>
           </div>
 
-          <div className="flex items-center justify-between px-4 py-3 text-sm">
+          <div className="flex items-center justify-between px-5 py-4 text-sm">
             <span className="tabular-nums">Default Rest Timer: {defaultRestSeconds}s</span>
             <div className="flex items-center gap-1 rounded-xl bg-[var(--subtle)] p-1">
               <button
@@ -220,7 +220,7 @@ export const ProfileView: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center justify-between px-4 py-3 text-sm">
+          <div className="flex items-center justify-between px-5 py-4 text-sm">
             <span>Theme</span>
             <select
               value={themeMode}
@@ -237,7 +237,7 @@ export const ProfileView: React.FC = () => {
 
       {/* Cloud Sync (Supabase) */}
       <section>
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-2.5 flex items-center justify-between">
           <span className="text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
             Cloud Sync (Supabase)
           </span>
@@ -246,7 +246,7 @@ export const ProfileView: React.FC = () => {
           </span>
         </div>
 
-        <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4 space-y-4">
+        <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-5 space-y-4">
           {user ? (
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -410,25 +410,25 @@ export const ProfileView: React.FC = () => {
 
       {/* Export / Backup */}
       <section>
-        <div className="mb-2 text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
+        <div className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
           Export & Backup
         </div>
         <div className="divide-y divide-[var(--card-border)] rounded-2xl border border-[var(--card-border)] bg-[var(--card)]">
           <button
             onClick={handleExportCSV}
-            className="flex w-full items-center gap-2.5 px-4 py-3.5 text-left text-sm font-semibold text-[var(--cool-cyan)]"
+            className="flex w-full items-center gap-3 px-5 py-4 text-left text-sm font-semibold text-[var(--cool-cyan)]"
           >
             <Download className="h-4 w-4" /> Export Workouts as CSV
           </button>
           <button
             onClick={handleExportJSON}
-            className="flex w-full items-center gap-2.5 px-4 py-3.5 text-left text-sm font-semibold"
+            className="flex w-full items-center gap-3 px-5 py-4 text-left text-sm font-semibold"
           >
             <Download className="h-4 w-4 text-[var(--secondary)]" /> Export Full JSON Backup
           </button>
           <button
             onClick={() => fileRef.current?.click()}
-            className="flex w-full items-center gap-2.5 px-4 py-3.5 text-left text-sm font-semibold"
+            className="flex w-full items-center gap-3 px-5 py-4 text-left text-sm font-semibold"
           >
             <Upload className="h-4 w-4 text-[var(--secondary)]" /> Import JSON Backup
           </button>

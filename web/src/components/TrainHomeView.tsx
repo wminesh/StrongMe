@@ -88,7 +88,7 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
   }, [workouts, exercises]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-7">
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-3xl font-extrabold tracking-tight">Workout</h1>
@@ -127,7 +127,7 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
       </div>
 
       {/* Primary CTA */}
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         <button
           onClick={() => startEmptyWorkout('New Workout')}
           className="flex w-full items-center justify-center gap-2.5 rounded-2xl bg-[#ff591f] py-4 text-base font-extrabold text-white shadow-lg shadow-[#ff591f]/25 transition hover:brightness-110 active:scale-[0.99]"
@@ -138,7 +138,7 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
 
         <button
           onClick={() => setShowBodyMapModal(true)}
-          className="flex w-full items-center justify-between rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-3 text-left transition hover:border-[var(--cool-cyan)]"
+          className="flex w-full items-center justify-between rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-3.5 text-left transition hover:border-[var(--cool-cyan)]"
         >
           <div className="flex items-center gap-3">
             <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[var(--cool-cyan)]/15 text-[var(--cool-cyan)]">
@@ -166,7 +166,7 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
 
       {/* Last Workout Card */}
       {lastWorkout && (
-        <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4">
+        <div className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-5">
           <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[var(--secondary)]">
             <span>Last Workout</span>
             <span>
@@ -177,13 +177,13 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
               })}
             </span>
           </div>
-          <div className="mt-1.5 text-lg font-extrabold">{lastWorkout.name || 'Workout'}</div>
-          <div className="mt-0.5 truncate text-xs text-[var(--secondary)]">
+          <div className="mt-2 text-lg font-extrabold">{lastWorkout.name || 'Workout'}</div>
+          <div className="mt-1 truncate text-xs text-[var(--secondary)]">
             {lastWorkout.exercises
               .map((e) => exMap.get(e.exerciseID) ?? 'Exercise')
               .join(', ') || 'No exercises'}
           </div>
-          <div className="mt-3.5 flex items-center justify-between gap-2">
+          <div className="mt-4 flex items-center justify-between gap-2">
             <div className="flex items-center gap-3 text-xs text-[var(--secondary)] tabular-nums">
               {lastWorkout.endedAt && (
                 <span className="inline-flex items-center gap-1">
@@ -218,7 +218,7 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
 
       {/* Templates / Routines */}
       <div>
-        <div className="mb-2 flex items-center justify-between">
+        <div className="mb-3 flex items-center justify-between">
           <span className="text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
             Routines
           </span>
@@ -259,9 +259,13 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
             </span>
           </button>
         ) : (
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
             {templates.map((tpl) => {
               const menuOpen = openMenuId === tpl.id;
+              const previewNames = tpl.exercises
+                .slice(0, 3)
+                .map((e) => exMap.get(e.exerciseID) ?? 'Exercise');
+              const extraExercises = tpl.exercises.length - previewNames.length;
               return (
                 <div
                   key={tpl.id}
@@ -272,7 +276,7 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
                     }
                     startWorkoutFromTemplate(tpl);
                   }}
-                  className="relative cursor-pointer rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-3.5 transition hover:border-[#ff591f]"
+                  className="relative cursor-pointer rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-5 transition hover:border-[#ff591f]"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0 font-bold text-sm truncate">{tpl.name}</div>
@@ -330,14 +334,15 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
                     </div>
                   </div>
                   {tpl.notes && (
-                    <div className="mt-0.5 truncate text-[11px] text-[var(--secondary)] italic">
+                    <div className="mt-1 truncate text-xs text-[var(--secondary)] italic">
                       {tpl.notes}
                     </div>
                   )}
-                  <div className="mt-1 truncate text-xs text-[var(--secondary)]">
-                    {tpl.exercises.map((e) => exMap.get(e.exerciseID) ?? 'Exercise').join(', ')}
+                  <div className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-[var(--secondary)]">
+                    {previewNames.join(', ')}
+                    {extraExercises > 0 ? ` +${extraExercises} more` : ''}
                   </div>
-                  <div className="mt-2.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#ff591f]">
+                  <div className="mt-3.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#ff591f]">
                     <Play className="h-3 w-3 fill-current" />
                     <span>Start Routine ({tpl.exercises.length} exercises)</span>
                   </div>
@@ -351,7 +356,7 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
       {/* Recent Workouts */}
       {recentWorkouts.length > 0 && (
         <div>
-          <div className="mb-2 flex items-center justify-between">
+          <div className="mb-3 flex items-center justify-between">
             <span className="text-xs font-bold uppercase tracking-wider text-[var(--secondary)]">
               Recent Workouts
             </span>
@@ -373,9 +378,9 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
                 <div
                   key={w.id}
                   onClick={onOpenHistory}
-                  className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 hover:bg-[var(--subtle)]/50"
+                  className="flex cursor-pointer items-center justify-between gap-3 px-5 py-4 hover:bg-[var(--subtle)]/50"
                 >
-                  <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex items-center gap-4 min-w-0">
                     <div className="w-9 shrink-0 text-center leading-tight">
                       <div className="tabular-nums text-xs font-bold">{d.getDate()}</div>
                       <div className="text-[10px] uppercase text-[var(--secondary)]">

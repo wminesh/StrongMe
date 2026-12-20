@@ -11,6 +11,7 @@ import {
   Play,
   Hourglass,
   RotateCcw,
+  MoreHorizontal,
 } from 'lucide-react';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import {
@@ -67,6 +68,7 @@ export const ActiveWorkoutView: React.FC = () => {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
   const [confirmDeleteSetId, setConfirmDeleteSetId] = useState<string | null>(null);
+  const [openMenuId, setOpenMenuId] = useState<string | null>(null);
 
   const handleRequestDeleteSet = (workoutExerciseId: string, setId: string, isCompleted: boolean) => {
     if (isCompleted && confirmDeleteSetId !== setId) {
@@ -93,7 +95,7 @@ export const ActiveWorkoutView: React.FC = () => {
   return (
     <div className="fixed inset-0 z-40 flex flex-col bg-[var(--bg)] text-[var(--text)]">
       {/* Top Bar */}
-      <header className="border-b border-[var(--card-border)] bg-[var(--bg)] px-4 pt-safe-3 pb-2">
+      <header className="border-b border-[var(--card-border)] bg-[var(--bg)] px-5 pt-safe-4 pb-3 sm:px-6">
         <div className="mx-auto flex max-w-2xl items-center justify-between gap-2">
           <button
             onClick={() => setIsMinimized(true)}
@@ -116,7 +118,7 @@ export const ActiveWorkoutView: React.FC = () => {
         </div>
 
         {/* Status Strip */}
-        <div className="mx-auto mt-2.5 flex max-w-2xl items-center justify-between text-xs">
+        <div className="mx-auto mt-3 flex max-w-2xl items-center justify-between text-xs">
           <div className="flex items-center gap-2 tabular-nums">
             <span className="h-2 w-2 rounded-full bg-[#ff591f]" />
             <span className="font-bold">{progress.exercisesRatioText} exercises</span>
@@ -154,7 +156,7 @@ export const ActiveWorkoutView: React.FC = () => {
         </div>
 
         {/* Progress Bar */}
-        <div className="mx-auto mt-2 h-1 max-w-2xl overflow-hidden rounded-full bg-[var(--subtle)]">
+        <div className="mx-auto mt-2.5 h-1 max-w-2xl overflow-hidden rounded-full bg-[var(--subtle)]">
           <div
             className="h-full bg-[#0dd966] transition-all duration-300"
             style={{ width: `${Math.round(progress.fraction * 100)}%` }}
@@ -163,15 +165,15 @@ export const ActiveWorkoutView: React.FC = () => {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto px-4 py-4">
+      <main className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
         <div className="mx-auto max-w-2xl">
-          <div className="space-y-4 pb-20">
+          <div className="space-y-5 pb-24">
               <input
                 type="text"
                 value={activeWorkout.name}
                 onChange={(e) => renameActiveWorkout(e.target.value)}
                 placeholder="Workout Name"
-                className="w-full rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-3 text-lg font-extrabold focus:border-[#ff591f] focus:outline-none"
+                className="w-full rounded-2xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-3.5 text-lg font-extrabold focus:border-[#ff591f] focus:outline-none"
               />
 
               <WarmupSection />
@@ -202,7 +204,7 @@ export const ActiveWorkoutView: React.FC = () => {
                 return (
                   <div
                     key={wEx.id}
-                    className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-4"
+                    className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-5"
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -220,45 +222,74 @@ export const ActiveWorkoutView: React.FC = () => {
                             </button>
                           )}
                         </div>
-                        <p className="text-xs text-[var(--secondary)]">
+                        <p className="mt-0.5 text-xs text-[var(--secondary)]">
                           {def?.muscleGroup ?? 'Muscle'} · {def?.equipment ?? 'Equipment'}
                         </p>
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-1">
+                      <div className="relative flex shrink-0 items-center gap-1.5">
                         {fields.hasWeight && (
                           <button
                             onClick={() => toggleExerciseCardUnit(wEx.id)}
-                            className="rounded-md bg-[var(--subtle)] px-2 py-1 text-[10px] font-bold uppercase"
+                            className="rounded-lg bg-[var(--subtle)] px-2.5 py-1 text-[11px] font-bold uppercase"
                           >
                             {cardUnit}
                           </button>
                         )}
                         <button
-                          disabled={idx === 0}
-                          onClick={() => moveExerciseInActiveWorkout(idx, idx - 1)}
-                          className="rounded-lg p-1.5 text-[var(--secondary)] disabled:opacity-30"
+                          type="button"
+                          onClick={() => setOpenMenuId(openMenuId === wEx.id ? null : wEx.id)}
+                          className="rounded-lg p-1.5 text-[var(--secondary)] transition hover:bg-[var(--subtle)] hover:text-[var(--text)]"
+                          title="Exercise actions"
+                          aria-label={`Actions for ${def?.name ?? 'Exercise'}`}
                         >
-                          <ArrowUp className="h-3.5 w-3.5" />
+                          <MoreHorizontal className="h-4 w-4" />
                         </button>
-                        <button
-                          disabled={idx === activeWorkout.exercises.length - 1}
-                          onClick={() => moveExerciseInActiveWorkout(idx, idx + 1)}
-                          className="rounded-lg p-1.5 text-[var(--secondary)] disabled:opacity-30"
-                        >
-                          <ArrowDown className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          onClick={() => removeExerciseFromActiveWorkout(wEx.id)}
-                          className="rounded-lg p-1.5 text-red-400 hover:bg-red-500/10"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+
+                        {openMenuId === wEx.id && (
+                          <div className="absolute right-0 top-9 z-20 w-40 overflow-hidden rounded-xl border border-[var(--card-border)] bg-[var(--card)] py-1 shadow-xl">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              onClick={() => {
+                                moveExerciseInActiveWorkout(idx, idx - 1);
+                                setOpenMenuId(null);
+                              }}
+                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold hover:bg-[var(--subtle)] disabled:opacity-40"
+                            >
+                              <ArrowUp className="h-3.5 w-3.5 text-[var(--secondary)]" />
+                              <span>Move Up</span>
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === activeWorkout.exercises.length - 1}
+                              onClick={() => {
+                                moveExerciseInActiveWorkout(idx, idx + 1);
+                                setOpenMenuId(null);
+                              }}
+                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold hover:bg-[var(--subtle)] disabled:opacity-40"
+                            >
+                              <ArrowDown className="h-3.5 w-3.5 text-[var(--secondary)]" />
+                              <span>Move Down</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                removeExerciseFromActiveWorkout(wEx.id);
+                                setOpenMenuId(null);
+                              }}
+                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold text-red-400 hover:bg-red-500/10"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              <span>Remove Exercise</span>
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
 
                     {bestLast && (
-                      <div className="mt-2.5 flex items-center justify-between text-xs">
+                      <div className="mt-3 flex items-center justify-between text-xs">
                         <span className="text-[var(--secondary)]">
                           Last time: {formatSetFull(bestLast, cardUnit, kind)}
                         </span>
@@ -273,7 +304,7 @@ export const ActiveWorkoutView: React.FC = () => {
 
                     {/* Set Table Header */}
                     <div
-                      className={`mt-3 grid ${setGridCols} items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[var(--secondary)]`}
+                      className={`mt-4 grid ${setGridCols} items-center gap-2 text-[10px] font-bold uppercase tracking-wider text-[var(--secondary)]`}
                     >
                       <span className="text-center">Set</span>
                       <span>Prev</span>
@@ -287,7 +318,7 @@ export const ActiveWorkoutView: React.FC = () => {
                       <span />
                     </div>
 
-                    <div className="mt-1.5 space-y-1.5">
+                    <div className="mt-2 space-y-2">
                       {wEx.sets.map((s, sIdx) => {
                         const prevSet = lastSets?.[sIdx];
                         const displayW = convertToDisplay(s.weight, cardUnit);
@@ -298,7 +329,7 @@ export const ActiveWorkoutView: React.FC = () => {
                         return (
                           <div
                             key={s.id}
-                            className={`grid ${setGridCols} items-center gap-2 rounded-xl px-1 py-1 transition ${
+                            className={`grid ${setGridCols} items-center gap-2 rounded-xl px-1 py-1.5 transition ${
                               s.completed ? 'bg-[#0dd966]/15' : ''
                             }`}
                           >
@@ -443,7 +474,7 @@ export const ActiveWorkoutView: React.FC = () => {
 
                     <button
                       onClick={() => addSetToExercise(wEx.id)}
-                      className="mt-3 flex w-full items-center justify-center gap-1 rounded-xl bg-[var(--subtle)] py-2 text-xs font-bold text-[var(--text)] hover:bg-[var(--pill)]"
+                      className="mt-4 flex w-full items-center justify-center gap-1 rounded-xl bg-[var(--subtle)] py-2.5 text-xs font-bold text-[var(--text)] hover:bg-[var(--pill)]"
                     >
                       <Plus className="h-3.5 w-3.5" /> Add set
                     </button>
