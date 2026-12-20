@@ -24,12 +24,14 @@ import { formatDurationClock } from '../utils/workoutLogic';
 import { calculateRegionRecovery, splitRegions } from '../utils/bodyMapLogic';
 import { BodyMapView } from './BodyMapView';
 import { RoutineEditorModal } from './RoutineEditorModal';
+import { WorkoutCalendarCard } from './WorkoutCalendarCard';
 
 export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenHistory }) => {
   const {
     workouts,
     exercises,
     templates,
+    weightUnit,
     startEmptyWorkout,
     startWorkoutFromTemplate,
     copyWorkoutToNew,
@@ -152,6 +154,15 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
           <ChevronRight className="h-4 w-4 text-[var(--secondary)]" />
         </button>
       </div>
+
+      {/* Activity Calendar Strip & Day Summary */}
+      <WorkoutCalendarCard
+        workouts={workouts}
+        exercises={exercises}
+        weightUnit={weightUnit}
+        onCopyWorkout={copyWorkoutToNew}
+        onOpenHistory={onOpenHistory}
+      />
 
       {/* Last Workout Card */}
       {lastWorkout && (
