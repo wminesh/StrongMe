@@ -1,0 +1,63 @@
+@import "tailwindcss";
+
+:root {
+  --bg: #f5f5f0;
+  --card: #ffffff;
+  --card-border: #e0e0db;
+  --secondary: #737373;
+  --input: #efefef;
+  --pill: #e0e0e0;
+  --subtle: #ebebeb;
+  --text: #121417;
+  --signal-orange: #ff591f;
+  --cool-cyan: #00e0f2;
+  --signal-green: #0dd966;
+  --record-gold: #ffcc1a;
+}
+
+html.dark {
+  --bg: #121417;
+  --card: #212429;
+  --card-border: #383838;
+  --secondary: #999999;
+  --input: #2e2e2e;
+  --pill: #383838;
+  --subtle: #292929;
+  --text: #f5f5f5;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+  margin: 0;
+  padding: 0;
+  overscroll-behavior-y: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.dashed-reference-box {
+  border: 1.5px dashed color-mix(in srgb, var(--secondary) 40%, transparent);
+  background: color-mix(in srgb, var(--card) 60%, transparent);
+  border-radius: 10px;
+}
+
+/* Custom thin scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(153, 153, 153, 0.3);
+  border-radius: 999px;
+}

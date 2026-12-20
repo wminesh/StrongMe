@@ -1,0 +1,975 @@
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState, useCallback } from 'react';
+import type { User } from '@supabase/supabase-js';
+import type {
+  ActiveWorkoutViewMode,
+  AppThemeMode,
+  Exercise,
+  LoggedSet,
+  StoreSnapshot,
+  WeightUnit,
+  Workout,
+  WorkoutExercise,
+  WorkoutTemplate,
+} from '../types/models';
+import { buildDefaultTemplates, loadDefaultExercises } from '../data/defaultData';
+import { createEmptySet } from '../utils/workoutLogic';
+import { getSupabaseClient } from '../lib/supabase';
+
+const STORAGE_KEY = 'StrongMe.WebStore.v1';
+
+export type SyncStatus = 'local' | 'syncing' | 'synced' | 'error';
+
+interface WorkoutContextValue {
+  exercises: Exercise[];
+  workouts: Workout[];
+  templates: WorkoutTemplate[];
+  activeWorkout: Workout | null;
+  viewMode: ActiveWorkoutViewMode;
+  isMinimized: boolean;
+  themeMode: AppThemeMode;
+  weightUnit: WeightUnit;
+  rpeEnabled: boolean;
+  defaultRestSeconds: number;
+  restEndsAt: string | null;
+  restIsPaused: boolean;
+  restSecondsRemaining: number;
+  deckCurrentIndex: number;
+  showSavedSummary: Workout | null;
+  lastDeletedExercise: WorkoutExercise | null;
+  now: number;
+
+  // Auth & Cloud Sync
+  user: User | null;
+  syncStatus: SyncStatus;
+  syncError: string | null;
+  lastSyncedAt: string | null;
+  syncNow: () => Promise<void>;
+  refreshAuth: () => void;
+
+  // Actions
+  setViewMode: (mode: ActiveWorkoutViewMode) => void;
+  setIsMinimized: (min: boolean) => void;
+  setThemeMode: (mode: AppThemeMode) => void;
+  setWeightUnit: (unit: WeightUnit) => void;
+  setRpeEnabled: (enabled: boolean) => void;
+  setDefaultRestSeconds: (sec: number) => void;
+  setDeckCurrentIndex: (idx: number) => void;
+  setShowSavedSummary: (w: Workout | null) => void;
+
+  startEmptyWorkout: (name?: string) => void;
+  startWorkoutFromTemplate: (template: WorkoutTemplate) => void;
+  copyWorkoutToNew: (workout: Workout) => void;
+  startWorkoutWithExercises: (name: string, exercises: WorkoutExercise[]) => void;
+  renameActiveWorkout: (name: string) => void;
+  finishActiveWorkout: () => void;
+  discardActiveWorkout: () => void;
+
+  addExerciseToActiveWorkout: (exercise: Exercise) => void;
+  removeExerciseFromActiveWorkout: (workoutExerciseId: string) => void;
+  undoDeleteExercise: () => void;
+  moveExerciseInActiveWorkout: (fromIndex: number, toIndex: number) => void;
+  toggleExerciseCardUnit: (workoutExerciseId: string) => void;
+
+  addSetToExercise: (workoutExerciseId: string) => void;
+  removeSetFromExercise: (workoutExerciseId: string, setId: string) => void;
+  updateSet: (workoutExerciseId: string, setId: string, patch: Partial<LoggedSet>) => void;
+  toggleSetComplete: (workoutExerciseId: string, setId: string) => void;
+  applyLastSessionToExercise: (workoutExerciseId: string) => void;
+
+  // Rest timer
+  startRestTimer: (seconds?: number) => void;
+  addRestSeconds: (delta: number) => void;
+  togglePauseRestTimer: () => void;
+  skipRestTimer: () => void;
+
+  // Library & Templates
+  addCustomExercise: (ex: Omit<Exercise, 'id' | 'isCustom' | 'archived'>) => Exercise;
+  toggleArchiveExercise: (exerciseId: string) => void;
+  saveTemplateFromWorkout: (workout: Workout, name?: string) => void;
+  deleteTemplate: (templateId: string) => void;
+  deleteWorkoutFromHistory: (workoutId: string) => void;
+  importSnapshotJSON: (json: string) => boolean;
+}
+
+const WorkoutContext = createContext<WorkoutContextValue | null>(null);
+
+function loadInitialSnapshot(): StoreSnapshot {
+  const defaultExercises = loadDefaultExercises();
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<StoreSnapshot>;
+      const deletedIDs = new Set(parsed.deletedExerciseIDs ?? []);
+      const mergedExercises = defaultExercises.filter(
+        (e) => !deletedIDs.has(e.id) && !deletedIDs.has(e.name.toLowerCase())
+      );
+      const builtInIds = new Set(mergedExercises.map((e) => e.id));
+      const builtInNames = new Set(mergedExercises.map((e) => e.name.toLowerCase()));
+
+      for (const savedEx of parsed.exercises ?? []) {
+        if (deletedIDs.has(savedEx.id) || deletedIDs.has(savedEx.name.toLowerCase())) continue;
+        if (savedEx.isCustom && !builtInIds.has(savedEx.id) && !builtInNames.has(savedEx.name.toLowerCase())) {
+          mergedExercises.push(savedEx);
+        } else {
+          const match = mergedExercises.find(
+            (m) => m.id === savedEx.id || m.name.toLowerCase() === savedEx.name.toLowerCase()
+          );
+          if (match && savedEx.archived) match.archived = true;
+        }
+      }
+
+      return {
+        exercises: mergedExercises,
+        workouts: parsed.workouts ?? [],
+        templates: parsed.templates ?? buildDefaultTemplates(mergedExercises),
+        activeWorkout: parsed.activeWorkout ?? null,
+        weightUnit: parsed.weightUnit ?? 'kg',
+        rpeEnabled: parsed.rpeEnabled ?? false,
+        defaultRestSeconds: parsed.defaultRestSeconds ?? 90,
+        restEndsAt: parsed.restEndsAt ?? null,
+        themeMode: parsed.themeMode ?? 'Dark',
+        viewMode: parsed.viewMode ?? 'List',
+        deckCurrentIndex: parsed.deckCurrentIndex ?? 0,
+        deletedExerciseIDs: Array.from(deletedIDs),
+        updatedAt: parsed.updatedAt ?? new Date().toISOString(),
+      };
+    }
+  } catch {
+    // ignore parse error
+  }
+
+  return {
+    exercises: defaultExercises,
+    workouts: [],
+    templates: buildDefaultTemplates(defaultExercises),
+    activeWorkout: null,
+    weightUnit: 'kg',
+    rpeEnabled: false,
+    defaultRestSeconds: 90,
+    restEndsAt: null,
+    themeMode: 'Dark',
+    viewMode: 'List',
+    deckCurrentIndex: 0,
+    deletedExerciseIDs: [],
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [snapshot, setSnapshot] = useState<StoreSnapshot>(() => loadInitialSnapshot());
+  const [isMinimized, setIsMinimized] = useState(false);
+  const [restIsPaused, setRestIsPaused] = useState(false);
+  const [restPausedRemaining, setRestPausedRemaining] = useState(0);
+  const [showSavedSummary, setShowSavedSummary] = useState<Workout | null>(null);
+  const [lastDeletedExercise, setLastDeletedExercise] = useState<WorkoutExercise | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  const [user, setUser] = useState<User | null>(null);
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+  const [authVersion, setAuthVersion] = useState(0);
+
+  const cloudSyncTimer = useRef<number | null>(null);
+  const skipNextCloudPush = useRef(false);
+
+  // 1-second ticker for workout clock & rest timer
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  // Apply theme class to <html>
+  useEffect(() => {
+    const root = document.documentElement;
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const isDark =
+      snapshot.themeMode === 'Dark' || (snapshot.themeMode === 'System' && prefersDark);
+    root.classList.toggle('dark', isDark);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', isDark ? '#121417' : '#f5f5f0');
+  }, [snapshot.themeMode]);
+
+  // Persist to localStorage
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+    } catch {
+      // ignore quota error
+    }
+  }, [snapshot]);
+
+  const pullFromCloud = useCallback(async (currentUser: User) => {
+    const client = getSupabaseClient();
+    if (!client) return;
+    setSyncStatus('syncing');
+    setSyncError(null);
+    try {
+      const { data, error } = await client
+        .from('user_store')
+        .select('snapshot, updated_at')
+        .eq('user_id', currentUser.id)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      if (data?.snapshot) {
+        const cloudSnap = data.snapshot as StoreSnapshot;
+        const cloudTime = new Date(cloudSnap.updatedAt ?? data.updated_at ?? 0).getTime();
+        const localTime = new Date(snapshot.updatedAt ?? 0).getTime();
+
+        if (cloudTime > localTime) {
+          skipNextCloudPush.current = true;
+          setSnapshot((prev) => ({
+            ...prev,
+            ...cloudSnap,
+            exercises: cloudSnap.exercises?.length ? cloudSnap.exercises : prev.exercises,
+          }));
+        }
+      }
+      setSyncStatus('synced');
+      setLastSyncedAt(new Date().toISOString());
+    } catch (err) {
+      setSyncStatus('error');
+      setSyncError(err instanceof Error ? err.message : 'Failed to sync with Supabase');
+    }
+  }, [snapshot.updatedAt]);
+
+  const pushToCloud = useCallback(async (currentUser: User, snap: StoreSnapshot) => {
+    const client = getSupabaseClient();
+    if (!client) return;
+    setSyncStatus('syncing');
+    setSyncError(null);
+    try {
+      const { error } = await client.from('user_store').upsert({
+        user_id: currentUser.id,
+        snapshot: snap,
+        updated_at: snap.updatedAt ?? new Date().toISOString(),
+      });
+      if (error) throw error;
+      setSyncStatus('synced');
+      setLastSyncedAt(new Date().toISOString());
+    } catch (err) {
+      setSyncStatus('error');
+      setSyncError(err instanceof Error ? err.message : 'Failed to push to Supabase');
+    }
+  }, []);
+
+  // Auth listener
+  useEffect(() => {
+    const client = getSupabaseClient();
+    if (!client) {
+      setUser(null);
+      setSyncStatus('local');
+      return;
+    }
+
+    client.auth.getSession().then(({ data }) => {
+      const u = data.session?.user ?? null;
+      setUser(u);
+      if (u) pullFromCloud(u);
+      else setSyncStatus('local');
+    });
+
+    const { data: sub } = client.auth.onAuthStateChange((_event, session) => {
+      const u = session?.user ?? null;
+      setUser(u);
+      if (u) pullFromCloud(u);
+      else setSyncStatus('local');
+    });
+
+    return () => sub.subscription.unsubscribe();
+  }, [authVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Debounced cloud push when snapshot changes
+  useEffect(() => {
+    if (!user) return;
+    if (skipNextCloudPush.current) {
+      skipNextCloudPush.current = false;
+      return;
+    }
+    if (cloudSyncTimer.current) window.clearTimeout(cloudSyncTimer.current);
+    cloudSyncTimer.current = window.setTimeout(() => {
+      pushToCloud(user, snapshot);
+    }, 1200);
+    return () => {
+      if (cloudSyncTimer.current) window.clearTimeout(cloudSyncTimer.current);
+    };
+  }, [snapshot, user, pushToCloud]);
+
+  const updateSnapshot = useCallback((updater: (prev: StoreSnapshot) => StoreSnapshot) => {
+    setSnapshot((prev) => ({
+      ...updater(prev),
+      updatedAt: new Date().toISOString(),
+    }));
+  }, []);
+
+  const restSecondsRemaining = useMemo(() => {
+    if (restIsPaused) return restPausedRemaining;
+    if (!snapshot.restEndsAt) return 0;
+    const diff = Math.ceil((new Date(snapshot.restEndsAt).getTime() - now) / 1000);
+    return Math.max(0, diff);
+  }, [snapshot.restEndsAt, restIsPaused, restPausedRemaining, now]);
+
+  const startRestTimer = useCallback(
+    (seconds?: number) => {
+      const dur = seconds ?? snapshot.defaultRestSeconds;
+      setRestIsPaused(false);
+      updateSnapshot((prev) => ({
+        ...prev,
+        restEndsAt: new Date(Date.now() + dur * 1000).toISOString(),
+      }));
+    },
+    [snapshot.defaultRestSeconds, updateSnapshot]
+  );
+
+  const addRestSeconds = useCallback(
+    (delta: number) => {
+      if (restIsPaused) {
+        setRestPausedRemaining((r) => Math.max(0, r + delta));
+        return;
+      }
+      updateSnapshot((prev) => {
+        const base = prev.restEndsAt ? Math.max(Date.now(), new Date(prev.restEndsAt).getTime()) : Date.now();
+        return {
+          ...prev,
+          restEndsAt: new Date(base + delta * 1000).toISOString(),
+        };
+      });
+    },
+    [restIsPaused, updateSnapshot]
+  );
+
+  const togglePauseRestTimer = useCallback(() => {
+    if (restIsPaused) {
+      setRestIsPaused(false);
+      updateSnapshot((prev) => ({
+        ...prev,
+        restEndsAt: new Date(Date.now() + restPausedRemaining * 1000).toISOString(),
+      }));
+    } else {
+      const rem = snapshot.restEndsAt
+        ? Math.max(0, Math.ceil((new Date(snapshot.restEndsAt).getTime() - Date.now()) / 1000))
+        : 0;
+      setRestPausedRemaining(rem);
+      setRestIsPaused(true);
+    }
+  }, [restIsPaused, restPausedRemaining, snapshot.restEndsAt, updateSnapshot]);
+
+  const skipRestTimer = useCallback(() => {
+    setRestIsPaused(false);
+    setRestPausedRemaining(0);
+    updateSnapshot((prev) => ({ ...prev, restEndsAt: null }));
+  }, [updateSnapshot]);
+
+  const startEmptyWorkout = useCallback(
+    (name = 'New Workout') => {
+      setIsMinimized(false);
+      updateSnapshot((prev) => ({
+        ...prev,
+        deckCurrentIndex: 0,
+        activeWorkout: {
+          id: crypto.randomUUID(),
+          name,
+          startedAt: new Date().toISOString(),
+          endedAt: null,
+          exercises: [],
+        },
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const startWorkoutFromTemplate = useCallback(
+    (template: WorkoutTemplate) => {
+      setIsMinimized(false);
+      const clonedExercises: WorkoutExercise[] = template.exercises.map((ex, idx) => ({
+        ...ex,
+        id: crypto.randomUUID(),
+        position: idx,
+        orderIndex: idx,
+        sets: ex.sets.map((s, sIdx) => ({
+          ...s,
+          id: crypto.randomUUID(),
+          position: sIdx,
+          completed: false,
+          isUserEdited: false,
+        })),
+      }));
+      updateSnapshot((prev) => ({
+        ...prev,
+        deckCurrentIndex: 0,
+        activeWorkout: {
+          id: crypto.randomUUID(),
+          name: template.name,
+          startedAt: new Date().toISOString(),
+          endedAt: null,
+          exercises: clonedExercises,
+        },
+        templates: prev.templates.map((t) =>
+          t.id === template.id ? { ...t, lastUsedAt: new Date().toISOString() } : t
+        ),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const copyWorkoutToNew = useCallback(
+    (workout: Workout) => {
+      setIsMinimized(false);
+      const clonedExercises: WorkoutExercise[] = workout.exercises.map((ex, idx) => ({
+        ...ex,
+        id: crypto.randomUUID(),
+        position: idx,
+        orderIndex: idx,
+        sets: ex.sets.map((s, sIdx) => ({
+          ...s,
+          id: crypto.randomUUID(),
+          position: sIdx,
+          completed: false,
+          isUserEdited: false,
+        })),
+      }));
+      updateSnapshot((prev) => ({
+        ...prev,
+        deckCurrentIndex: 0,
+        activeWorkout: {
+          id: crypto.randomUUID(),
+          name: workout.name || 'Copied Workout',
+          startedAt: new Date().toISOString(),
+          endedAt: null,
+          exercises: clonedExercises,
+        },
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const startWorkoutWithExercises = useCallback(
+    (name: string, exercises: WorkoutExercise[]) => {
+      setIsMinimized(false);
+      updateSnapshot((prev) => ({
+        ...prev,
+        deckCurrentIndex: 0,
+        activeWorkout: {
+          id: crypto.randomUUID(),
+          name,
+          startedAt: new Date().toISOString(),
+          endedAt: null,
+          exercises,
+        },
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const renameActiveWorkout = useCallback(
+    (name: string) => {
+      updateSnapshot((prev) =>
+        prev.activeWorkout
+          ? { ...prev, activeWorkout: { ...prev.activeWorkout, name } }
+          : prev
+      );
+    },
+    [updateSnapshot]
+  );
+
+  const finishActiveWorkout = useCallback(() => {
+    setRestIsPaused(false);
+    setIsMinimized(false);
+    let finished: Workout | null = null;
+    updateSnapshot((prev) => {
+      if (!prev.activeWorkout) return prev;
+      finished = {
+        ...prev.activeWorkout,
+        name: prev.activeWorkout.name.trim() || 'Workout',
+        endedAt: new Date().toISOString(),
+      };
+      return {
+        ...prev,
+        activeWorkout: null,
+        restEndsAt: null,
+        deckCurrentIndex: 0,
+        workouts: [finished, ...prev.workouts],
+      };
+    });
+    if (finished) setShowSavedSummary(finished);
+  }, [updateSnapshot]);
+
+  const discardActiveWorkout = useCallback(() => {
+    setRestIsPaused(false);
+    setIsMinimized(false);
+    updateSnapshot((prev) => ({
+      ...prev,
+      activeWorkout: null,
+      restEndsAt: null,
+      deckCurrentIndex: 0,
+    }));
+  }, [updateSnapshot]);
+
+  const addExerciseToActiveWorkout = useCallback(
+    (exercise: Exercise) => {
+      updateSnapshot((prev) => {
+        if (!prev.activeWorkout) return prev;
+        const pos = prev.activeWorkout.exercises.length;
+        // Seed from last session if available
+        let seedSets: LoggedSet[] | null = null;
+        for (const past of prev.workouts) {
+          const match = past.exercises.find((e) => e.exerciseID === exercise.id);
+          if (match && match.sets.some((s) => s.completed)) {
+            seedSets = match.sets.map((s, idx) => ({
+              ...s,
+              id: crypto.randomUUID(),
+              position: idx,
+              completed: false,
+              isUserEdited: false,
+            }));
+            break;
+          }
+        }
+        const sets = seedSets ?? [
+          createEmptySet(0, exercise.kind),
+          createEmptySet(1, exercise.kind),
+          createEmptySet(2, exercise.kind),
+        ];
+        const newEx: WorkoutExercise = {
+          id: crypto.randomUUID(),
+          exerciseID: exercise.id,
+          position: pos,
+          orderIndex: pos,
+          plannedSets: sets.length,
+          sets,
+        };
+        return {
+          ...prev,
+          activeWorkout: {
+            ...prev.activeWorkout,
+            exercises: [...prev.activeWorkout.exercises, newEx],
+          },
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const removeExerciseFromActiveWorkout = useCallback(
+    (workoutExerciseId: string) => {
+      updateSnapshot((prev) => {
+        if (!prev.activeWorkout) return prev;
+        const removed = prev.activeWorkout.exercises.find((e) => e.id === workoutExerciseId);
+        if (removed) setLastDeletedExercise(removed);
+        const remaining = prev.activeWorkout.exercises
+          .filter((e) => e.id !== workoutExerciseId)
+          .map((e, i) => ({ ...e, position: i, orderIndex: i }));
+        return {
+          ...prev,
+          activeWorkout: { ...prev.activeWorkout, exercises: remaining },
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const undoDeleteExercise = useCallback(() => {
+    if (!lastDeletedExercise) return;
+    const toRestore = lastDeletedExercise;
+    setLastDeletedExercise(null);
+    updateSnapshot((prev) => {
+      if (!prev.activeWorkout) return prev;
+      const list = [...prev.activeWorkout.exercises];
+      const idx = Math.min(toRestore.position, list.length);
+      list.splice(idx, 0, toRestore);
+      return {
+        ...prev,
+        activeWorkout: {
+          ...prev.activeWorkout,
+          exercises: list.map((e, i) => ({ ...e, position: i, orderIndex: i })),
+        },
+      };
+    });
+  }, [lastDeletedExercise, updateSnapshot]);
+
+  const moveExerciseInActiveWorkout = useCallback(
+    (fromIndex: number, toIndex: number) => {
+      updateSnapshot((prev) => {
+        if (!prev.activeWorkout) return prev;
+        const list = [...prev.activeWorkout.exercises];
+        if (
+          fromIndex < 0 ||
+          fromIndex >= list.length ||
+          toIndex < 0 ||
+          toIndex >= list.length
+        ) {
+          return prev;
+        }
+        const [moved] = list.splice(fromIndex, 1);
+        list.splice(toIndex, 0, moved);
+        return {
+          ...prev,
+          activeWorkout: {
+            ...prev.activeWorkout,
+            exercises: list.map((e, i) => ({ ...e, position: i, orderIndex: i })),
+          },
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const toggleExerciseCardUnit = useCallback(
+    (workoutExerciseId: string) => {
+      updateSnapshot((prev) => {
+        if (!prev.activeWorkout) return prev;
+        return {
+          ...prev,
+          activeWorkout: {
+            ...prev.activeWorkout,
+            exercises: prev.activeWorkout.exercises.map((ex) => {
+              if (ex.id !== workoutExerciseId) return ex;
+              const current = ex.cardUnit ?? prev.weightUnit;
+              return { ...ex, cardUnit: current === 'kg' ? 'lb' : 'kg' };
+            }),
+          },
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const addSetToExercise = useCallback(
+    (workoutExerciseId: string) => {
+      updateSnapshot((prev) => {
+        if (!prev.activeWorkout) return prev;
+        return {
+          ...prev,
+          activeWorkout: {
+            ...prev.activeWorkout,
+            exercises: prev.activeWorkout.exercises.map((wEx) => {
+              if (wEx.id !== workoutExerciseId) return wEx;
+              const defEx = prev.exercises.find((e) => e.id === wEx.exerciseID);
+              const kind = defEx?.kind ?? 'Weight & reps';
+              const newSet = createEmptySet(wEx.sets.length, kind, wEx.sets[0]);
+              const nextSets = [...wEx.sets, newSet];
+              return {
+                ...wEx,
+                plannedSets: Math.max(wEx.plannedSets, nextSets.length),
+                sets: nextSets,
+              };
+            }),
+          },
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const removeSetFromExercise = useCallback(
+    (workoutExerciseId: string, setId: string) => {
+      updateSnapshot((prev) => {
+        if (!prev.activeWorkout) return prev;
+        return {
+          ...prev,
+          activeWorkout: {
+            ...prev.activeWorkout,
+            exercises: prev.activeWorkout.exercises.map((wEx) => {
+              if (wEx.id !== workoutExerciseId) return wEx;
+              const nextSets = wEx.sets
+                .filter((s) => s.id !== setId)
+                .map((s, idx) => ({ ...s, position: idx }));
+              return {
+                ...wEx,
+                plannedSets: Math.max(1, nextSets.length),
+                sets: nextSets,
+              };
+            }),
+          },
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const updateSet = useCallback(
+    (workoutExerciseId: string, setId: string, patch: Partial<LoggedSet>) => {
+      updateSnapshot((prev) => {
+        if (!prev.activeWorkout) return prev;
+        return {
+          ...prev,
+          activeWorkout: {
+            ...prev.activeWorkout,
+            exercises: prev.activeWorkout.exercises.map((wEx) => {
+              if (wEx.id !== workoutExerciseId) return wEx;
+              const idx = wEx.sets.findIndex((s) => s.id === setId);
+              if (idx === -1) return wEx;
+              const nextSets = wEx.sets.map((s, i) =>
+                i === idx ? { ...s, ...patch, isUserEdited: true } : s
+              );
+              // Propagate first set values to unedited subsequent sets
+              if (idx === 0) {
+                const first = nextSets[0];
+                for (let i = 1; i < nextSets.length; i++) {
+                  if (!nextSets[i].isUserEdited) {
+                    nextSets[i] = {
+                      ...nextSets[i],
+                      weight: first.weight,
+                      reps: first.reps,
+                      distance: first.distance ?? nextSets[i].distance,
+                      duration: first.duration ?? nextSets[i].duration,
+                    };
+                  }
+                }
+              }
+              return { ...wEx, sets: nextSets };
+            }),
+          },
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const toggleSetComplete = useCallback(
+    (workoutExerciseId: string, setId: string) => {
+      let shouldStartRest = false;
+      updateSnapshot((prev) => {
+        if (!prev.activeWorkout) return prev;
+        return {
+          ...prev,
+          activeWorkout: {
+            ...prev.activeWorkout,
+            exercises: prev.activeWorkout.exercises.map((wEx) => {
+              if (wEx.id !== workoutExerciseId) return wEx;
+              return {
+                ...wEx,
+                sets: wEx.sets.map((s) => {
+                  if (s.id !== setId) return s;
+                  const nextCompleted = !s.completed;
+                  if (nextCompleted) shouldStartRest = true;
+                  return { ...s, completed: nextCompleted };
+                }),
+              };
+            }),
+          },
+        };
+      });
+      if (shouldStartRest) startRestTimer();
+    },
+    [updateSnapshot, startRestTimer]
+  );
+
+  const applyLastSessionToExercise = useCallback(
+    (workoutExerciseId: string) => {
+      updateSnapshot((prev) => {
+        if (!prev.activeWorkout) return prev;
+        const wEx = prev.activeWorkout.exercises.find((e) => e.id === workoutExerciseId);
+        if (!wEx) return prev;
+
+        let lastSets: LoggedSet[] | null = null;
+        for (const w of prev.workouts) {
+          const m = w.exercises.find((e) => e.exerciseID === wEx.exerciseID);
+          if (m && m.sets.some((s) => s.completed)) {
+            lastSets = m.sets;
+            break;
+          }
+        }
+        if (!lastSets) return prev;
+
+        const nextSets = wEx.sets.map((s, idx) => {
+          const ref = lastSets![Math.min(idx, lastSets!.length - 1)];
+          return {
+            ...s,
+            weight: ref.weight ?? s.weight,
+            reps: ref.reps ?? s.reps,
+            distance: ref.distance ?? s.distance,
+            duration: ref.duration ?? s.duration,
+            isUserEdited: true,
+          };
+        });
+
+        return {
+          ...prev,
+          activeWorkout: {
+            ...prev.activeWorkout,
+            exercises: prev.activeWorkout.exercises.map((e) =>
+              e.id === workoutExerciseId ? { ...e, sets: nextSets } : e
+            ),
+          },
+        };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const addCustomExercise = useCallback(
+    (ex: Omit<Exercise, 'id' | 'isCustom' | 'archived'>): Exercise => {
+      const created: Exercise = {
+        ...ex,
+        id: crypto.randomUUID(),
+        isCustom: true,
+        archived: false,
+      };
+      updateSnapshot((prev) => ({
+        ...prev,
+        exercises: [created, ...prev.exercises],
+      }));
+      return created;
+    },
+    [updateSnapshot]
+  );
+
+  const toggleArchiveExercise = useCallback(
+    (exerciseId: string) => {
+      updateSnapshot((prev) => ({
+        ...prev,
+        exercises: prev.exercises.map((e) =>
+          e.id === exerciseId ? { ...e, archived: !e.archived } : e
+        ),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const saveTemplateFromWorkout = useCallback(
+    (workout: Workout, name?: string) => {
+      const tpl: WorkoutTemplate = {
+        id: crypto.randomUUID(),
+        name: name?.trim() || workout.name || 'Saved Routine',
+        exercises: workout.exercises.map((ex, idx) => ({
+          ...ex,
+          id: crypto.randomUUID(),
+          position: idx,
+          orderIndex: idx,
+          sets: ex.sets.map((s, sIdx) => ({
+            ...s,
+            id: crypto.randomUUID(),
+            position: sIdx,
+            completed: false,
+            isUserEdited: false,
+          })),
+        })),
+        createdAt: new Date().toISOString(),
+      };
+      updateSnapshot((prev) => ({
+        ...prev,
+        templates: [tpl, ...prev.templates],
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const deleteTemplate = useCallback(
+    (templateId: string) => {
+      updateSnapshot((prev) => ({
+        ...prev,
+        templates: prev.templates.filter((t) => t.id !== templateId),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const deleteWorkoutFromHistory = useCallback(
+    (workoutId: string) => {
+      updateSnapshot((prev) => ({
+        ...prev,
+        workouts: prev.workouts.filter((w) => w.id !== workoutId),
+      }));
+    },
+    [updateSnapshot]
+  );
+
+  const importSnapshotJSON = useCallback(
+    (json: string): boolean => {
+      try {
+        const parsed = JSON.parse(json) as Partial<StoreSnapshot>;
+        if (!Array.isArray(parsed.workouts)) return false;
+        updateSnapshot((prev) => ({
+          ...prev,
+          workouts: parsed.workouts ?? prev.workouts,
+          templates: parsed.templates ?? prev.templates,
+          exercises: parsed.exercises?.length ? parsed.exercises : prev.exercises,
+          weightUnit: parsed.weightUnit ?? prev.weightUnit,
+        }));
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [updateSnapshot]
+  );
+
+  const value: WorkoutContextValue = {
+    exercises: snapshot.exercises,
+    workouts: snapshot.workouts,
+    templates: snapshot.templates,
+    activeWorkout: snapshot.activeWorkout,
+    viewMode: snapshot.viewMode,
+    isMinimized,
+    themeMode: snapshot.themeMode,
+    weightUnit: snapshot.weightUnit,
+    rpeEnabled: snapshot.rpeEnabled,
+    defaultRestSeconds: snapshot.defaultRestSeconds,
+    restEndsAt: snapshot.restEndsAt,
+    restIsPaused,
+    restSecondsRemaining,
+    deckCurrentIndex: snapshot.deckCurrentIndex,
+    showSavedSummary,
+    lastDeletedExercise,
+    now,
+    user,
+    syncStatus,
+    syncError,
+    lastSyncedAt,
+    syncNow: async () => {
+      if (user) {
+        await pushToCloud(user, snapshot);
+        await pullFromCloud(user);
+      }
+    },
+    refreshAuth: () => setAuthVersion((v) => v + 1),
+    setViewMode: (viewMode) => updateSnapshot((p) => ({ ...p, viewMode })),
+    setIsMinimized,
+    setThemeMode: (themeMode) => updateSnapshot((p) => ({ ...p, themeMode })),
+    setWeightUnit: (weightUnit) => updateSnapshot((p) => ({ ...p, weightUnit })),
+    setRpeEnabled: (rpeEnabled) => updateSnapshot((p) => ({ ...p, rpeEnabled })),
+    setDefaultRestSeconds: (defaultRestSeconds) =>
+      updateSnapshot((p) => ({ ...p, defaultRestSeconds })),
+    setDeckCurrentIndex: (deckCurrentIndex) =>
+      updateSnapshot((p) => ({ ...p, deckCurrentIndex })),
+    setShowSavedSummary,
+    startEmptyWorkout,
+    startWorkoutFromTemplate,
+    copyWorkoutToNew,
+    startWorkoutWithExercises,
+    renameActiveWorkout,
+    finishActiveWorkout,
+    discardActiveWorkout,
+    addExerciseToActiveWorkout,
+    removeExerciseFromActiveWorkout,
+    undoDeleteExercise,
+    moveExerciseInActiveWorkout,
+    toggleExerciseCardUnit,
+    addSetToExercise,
+    removeSetFromExercise,
+    updateSet,
+    toggleSetComplete,
+    applyLastSessionToExercise,
+    startRestTimer,
+    addRestSeconds,
+    togglePauseRestTimer,
+    skipRestTimer,
+    addCustomExercise,
+    toggleArchiveExercise,
+    saveTemplateFromWorkout,
+    deleteTemplate,
+    deleteWorkoutFromHistory,
+    importSnapshotJSON,
+  };
+
+  return <WorkoutContext.Provider value={value}>{children}</WorkoutContext.Provider>;
+};
+
+export function useWorkoutStore(): WorkoutContextValue {
+  const ctx = useContext(WorkoutContext);
+  if (!ctx) throw new Error('useWorkoutStore must be used inside WorkoutProvider');
+  return ctx;
+}
