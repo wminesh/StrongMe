@@ -11,7 +11,7 @@ import {
   type WorkoutExercise,
   type WorkoutSplitShortcut,
 } from '../types/models';
-import { createEmptySet } from './workoutLogic';
+import { createEmptySet, getLastSessionSets } from './workoutLogic';
 
 export const REGION_BASELINE_HOURS: Record<MuscleRegion, number> = {
   Chest: 72,
@@ -292,8 +292,15 @@ export function calculateRegionRecovery(
     for (const wEx of w.exercises) {
       const ex = exMap.get(wEx.exerciseID);
       if (!ex) continue;
-      const completedSets = wEx.sets.filter((s) => s.completed).length;
-      if (completedSets === 0) continue;
+      const completed = wEx.sets.filter((s) => s.completed);
+      if (completed.length === 0) continue;
+
+      // Weight each completed set by RPE intensity (default 1.0 when RPE is not logged)
+      const effectiveLoad = completed.reduce((sum, s) => {
+        if (s.rpe == null) return sum + 1.0;
+        const clampedRpe = Math.min(10, Math.max(5, s.rpe));
+        return sum + (0.5 + (clampedRpe - 5) * 0.14);
+      }, 0);
 
       const { primary, secondary } = mapExerciseToRegions(ex);
 
@@ -302,7 +309,7 @@ export function calculateRegionRecovery(
           lastTrained[primary] = wDate;
         }
         const decay = Math.max(0, 1 - deltaHours / REGION_BASELINE_HOURS[primary]);
-        regionLoads[primary] = (regionLoads[primary] ?? 0) + completedSets * 1.0 * decay;
+        regionLoads[primary] = (regionLoads[primary] ?? 0) + effectiveLoad * 1.0 * decay;
       }
 
       for (const sec of secondary) {
@@ -310,7 +317,7 @@ export function calculateRegionRecovery(
           lastTrained[sec] = wDate;
         }
         const decay = Math.max(0, 1 - deltaHours / REGION_BASELINE_HOURS[sec]);
-        regionLoads[sec] = (regionLoads[sec] ?? 0) + completedSets * 0.4 * decay;
+        regionLoads[sec] = (regionLoads[sec] ?? 0) + effectiveLoad * 0.4 * decay;
       }
     }
   }
@@ -327,7 +334,7 @@ export function calculateRegionRecovery(
     let readinessPercent: number;
 
     if (hoursSince !== null) {
-      if (hoursSince > 144) {
+      if (hoursSince > 216) {
         state = 'Neglected';
         readinessPercent = 100;
       } else {
@@ -448,25 +455,96 @@ export function splitRegions(split: WorkoutSplitShortcut): MuscleRegion[] {
 export function generateRecommendedWorkout(params: {
   targetRegions: MuscleRegion[];
   readiness: ReadinessLevel;
-  equipmentFilter: EquipmentFilter;
+  equipmentFilter?: EquipmentFilter;
+  availableEquipment?: string[];
+  favoriteExerciseIDs?: string[];
+  favoritesOnly?: boolean;
+  recovery?: Record<MuscleRegion, RegionRecovery>;
+  workouts?: Workout[];
+  excludeExerciseIDs?: string[];
   exercises: Exercise[];
   durationMinutes: number;
 }): { title: string; exercises: WorkoutExercise[] } {
-  const { targetRegions, readiness, equipmentFilter, exercises, durationMinutes } = params;
-  const regions: MuscleRegion[] =
-    targetRegions.length > 0 ? targetRegions : ['Chest', 'Upper Back & Traps', 'Quads'];
+  const {
+    targetRegions,
+    readiness,
+    equipmentFilter = 'All',
+    availableEquipment = [],
+    favoriteExerciseIDs = [],
+    favoritesOnly = false,
+    recovery,
+    workouts = [],
+    excludeExerciseIDs = [],
+    exercises,
+    durationMinutes,
+  } = params;
 
   const maxExercises = Math.max(3, Math.min(7, Math.round(durationMinutes / 10)));
   const setsPerExercise =
     readiness === 'Wrecked' ? 2 : readiness === 'Tired' ? 3 : readiness === 'Okay' ? 3 : 4;
 
+  // Recovery-aware Auto region selection when no target muscles are chosen
+  let regions: MuscleRegion[] = targetRegions;
+  if (regions.length === 0) {
+    if (recovery) {
+      const ranked = ALL_MUSCLE_REGIONS.map((r) => recovery[r])
+        .filter((info) => info.state !== 'Recovering')
+        .sort((a, b) => {
+          // Prefer Neglected (trained longest ago / never) and Ready over Almost Ready
+          const stateScore = (s: RecoveryState) =>
+            s === 'Neglected' ? 3 : s === 'Ready' ? 2 : s === 'Almost Ready' ? 1 : 0;
+          const sDiff = stateScore(b.state) - stateScore(a.state);
+          if (sDiff !== 0) return sDiff;
+          if (b.readinessPercent !== a.readinessPercent) {
+            return b.readinessPercent - a.readinessPercent;
+          }
+          return (b.hoursSinceLastTrained ?? 9999) - (a.hoursSinceLastTrained ?? 9999);
+        });
+      regions =
+        ranked.length > 0
+          ? ranked.slice(0, Math.min(4, maxExercises)).map((r) => r.region)
+          : ['Chest', 'Upper Back & Traps', 'Quads'];
+    } else {
+      regions = ['Chest', 'Upper Back & Traps', 'Quads'];
+    }
+  }
+
+  const favSet = new Set(favoriteExerciseIDs);
+  const eqSet = new Set(availableEquipment.map((eq) => eq.toLowerCase()));
+  const excludeSet = new Set(excludeExerciseIDs);
+  const recentSet = new Set(
+    workouts
+      .slice(0, 2)
+      .flatMap((w) => w.exercises.map((e) => e.exerciseID))
+  );
+
   const activePool = exercises.filter((e) => {
     if (e.archived) return false;
+    if (favoritesOnly && favSet.size > 0 && !favSet.has(e.id)) return false;
+    if (eqSet.size > 0) {
+      return eqSet.has(e.equipment.toLowerCase());
+    }
     if (equipmentFilter !== 'All') {
       return e.equipment.toLowerCase() === equipmentFilter.toLowerCase();
     }
     return true;
   });
+
+  const pickCandidate = (list: Exercise[]): Exercise | undefined => {
+    if (list.length === 0) return undefined;
+    const score = (ex: Exercise) =>
+      (favSet.has(ex.id) ? 8 : 0) +
+      (!excludeSet.has(ex.id) ? 4 : 0) +
+      (!recentSet.has(ex.id) ? 2 : 0) +
+      (isCompoundExercise(ex) ? 1 : 0);
+
+    const scored = list.map((ex) => ({ ex, s: score(ex) })).sort((a, b) => b.s - a.s);
+    const bestScore = scored[0].s;
+    const topTier = scored.filter((item) => item.s === bestScore).map((item) => item.ex);
+    // Pick randomly within the top-scoring tier for variety on Regenerate
+    const pool = topTier.length > 1 ? topTier : scored.slice(0, Math.min(3, scored.length)).map((i) => i.ex);
+    return pool[Math.floor(Math.random() * pool.length)];
+  };
 
   const picked: Exercise[] = [];
   const pickedIds = new Set<string>();
@@ -479,11 +557,10 @@ export function generateRecommendedWorkout(params: {
       return primary === region;
     });
 
-    // Prefer compounds first
-    candidates.sort((a, b) => Number(isCompoundExercise(b)) - Number(isCompoundExercise(a)));
-    if (candidates[0]) {
-      picked.push(candidates[0]);
-      pickedIds.add(candidates[0].id);
+    const chosen = pickCandidate(candidates);
+    if (chosen) {
+      picked.push(chosen);
+      pickedIds.add(chosen.id);
     }
   }
 
@@ -495,20 +572,33 @@ export function generateRecommendedWorkout(params: {
       const { primary, secondary } = mapExerciseToRegions(ex);
       return primary === region || secondary.includes(region);
     });
-    if (candidates[0]) {
-      picked.push(candidates[0]);
-      pickedIds.add(candidates[0].id);
+    const chosen = pickCandidate(candidates);
+    if (chosen) {
+      picked.push(chosen);
+      pickedIds.add(chosen.id);
     }
   }
 
-  const workoutExercises: WorkoutExercise[] = picked.map((ex, idx) => ({
-    id: crypto.randomUUID(),
-    exerciseID: ex.id,
-    position: idx,
-    orderIndex: idx,
-    plannedSets: setsPerExercise,
-    sets: Array.from({ length: setsPerExercise }, (_, sIdx) => createEmptySet(sIdx, ex.kind)),
-  }));
+  const repScale = readiness === 'Wrecked' ? 0.8 : readiness === 'Tired' ? 0.9 : 1.0;
+
+  const workoutExercises: WorkoutExercise[] = picked.map((ex, idx) => {
+    const lastSets = getLastSessionSets(ex.id, workouts);
+    return {
+      id: crypto.randomUUID(),
+      exerciseID: ex.id,
+      position: idx,
+      orderIndex: idx,
+      plannedSets: setsPerExercise,
+      sets: Array.from({ length: setsPerExercise }, (_, sIdx) => {
+        const seed = lastSets?.[Math.min(sIdx, (lastSets?.length ?? 1) - 1)];
+        const base = createEmptySet(sIdx, ex.kind, seed);
+        if (seed && base.reps != null && base.reps > 0 && repScale < 1.0) {
+          base.reps = Math.max(1, Math.round(base.reps * repScale));
+        }
+        return base;
+      }),
+    };
+  });
 
   const label = regions.slice(0, 2).join(' & ');
   return {

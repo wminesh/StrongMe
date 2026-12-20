@@ -78,6 +78,11 @@ interface WorkoutContextValue {
   skipRestTimer: () => void;
 
   // Library & Templates
+  availableEquipment: string[];
+  favoriteExerciseIDs: string[];
+  setAvailableEquipment: (eq: string[]) => void;
+  toggleAvailableEquipment: (eq: string) => void;
+  toggleFavoriteExercise: (exerciseId: string) => void;
   addCustomExercise: (ex: Omit<Exercise, 'id' | 'isCustom' | 'archived'>) => Exercise;
   toggleArchiveExercise: (exerciseId: string) => void;
   saveTemplateFromWorkout: (workout: Workout, name?: string) => void;
@@ -144,6 +149,8 @@ function loadInitialSnapshot(): StoreSnapshot {
         restEndsAt: parsed.restEndsAt ?? null,
         themeMode: parsed.themeMode ?? 'Dark',
         deletedExerciseIDs: parsed.deletedExerciseIDs ?? [],
+        availableEquipment: parsed.availableEquipment ?? [],
+        favoriteExerciseIDs: parsed.favoriteExerciseIDs ?? [],
         updatedAt: parsed.updatedAt ?? new Date().toISOString(),
       };
     }
@@ -162,6 +169,8 @@ function loadInitialSnapshot(): StoreSnapshot {
     restEndsAt: null,
     themeMode: 'Dark',
     deletedExerciseIDs: [],
+    availableEquipment: [],
+    favoriteExerciseIDs: [],
     updatedAt: new Date().toISOString(),
   };
 }
@@ -808,6 +817,39 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     [updateSnapshot]
   );
 
+  const setAvailableEquipment = useCallback(
+    (availableEquipment: string[]) => {
+      updateSnapshot((prev) => ({ ...prev, availableEquipment }));
+    },
+    [updateSnapshot]
+  );
+
+  const toggleAvailableEquipment = useCallback(
+    (eq: string) => {
+      updateSnapshot((prev) => {
+        const current = prev.availableEquipment ?? [];
+        const exists = current.includes(eq);
+        const next = exists ? current.filter((item) => item !== eq) : [...current, eq];
+        return { ...prev, availableEquipment: next };
+      });
+    },
+    [updateSnapshot]
+  );
+
+  const toggleFavoriteExercise = useCallback(
+    (exerciseId: string) => {
+      updateSnapshot((prev) => {
+        const current = prev.favoriteExerciseIDs ?? [];
+        const exists = current.includes(exerciseId);
+        const next = exists
+          ? current.filter((id) => id !== exerciseId)
+          : [...current, exerciseId];
+        return { ...prev, favoriteExerciseIDs: next };
+      });
+    },
+    [updateSnapshot]
+  );
+
   const addCustomExercise = useCallback(
     (ex: Omit<Exercise, 'id' | 'isCustom' | 'archived'>): Exercise => {
       const created: Exercise = {
@@ -1042,6 +1084,11 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     addRestSeconds,
     togglePauseRestTimer,
     skipRestTimer,
+    availableEquipment: snapshot.availableEquipment ?? [],
+    favoriteExerciseIDs: snapshot.favoriteExerciseIDs ?? [],
+    setAvailableEquipment,
+    toggleAvailableEquipment,
+    toggleFavoriteExercise,
     addCustomExercise,
     toggleArchiveExercise,
     saveTemplateFromWorkout,

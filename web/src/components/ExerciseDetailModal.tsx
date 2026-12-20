@@ -1,5 +1,5 @@
 import React from 'react';
-import { X, Archive, RotateCcw } from 'lucide-react';
+import { X, Archive, RotateCcw, Star } from 'lucide-react';
 import type { Exercise } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { formatSetFull } from '../utils/workoutLogic';
@@ -8,7 +8,9 @@ export const ExerciseDetailModal: React.FC<{
   exercise: Exercise;
   onClose: () => void;
 }> = ({ exercise, onClose }) => {
-  const { workouts, weightUnit, toggleArchiveExercise } = useWorkoutStore();
+  const { workouts, weightUnit, favoriteExerciseIDs, toggleFavoriteExercise, toggleArchiveExercise } =
+    useWorkoutStore();
+  const isFav = favoriteExerciseIDs.includes(exercise.id);
 
   const history = workouts
     .map((w) => {
@@ -29,12 +31,23 @@ export const ExerciseDetailModal: React.FC<{
               {exercise.muscleGroup} · {exercise.equipment} · {exercise.kind}
             </p>
           </div>
-          <button
-            onClick={onClose}
-            className="rounded-full bg-[var(--subtle)] p-2 text-[var(--secondary)] hover:text-[var(--text)]"
-          >
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-1.5">
+            <button
+              onClick={() => toggleFavoriteExercise(exercise.id)}
+              className={`rounded-full bg-[var(--subtle)] p-2 transition ${
+                isFav ? 'text-[#ffcc1a]' : 'text-[var(--secondary)] hover:text-[#ffcc1a]'
+              }`}
+              title={isFav ? 'Remove from Starred' : 'Star machine/exercise'}
+            >
+              <Star className={`h-5 w-5 ${isFav ? 'fill-[#ffcc1a]' : ''}`} />
+            </button>
+            <button
+              onClick={onClose}
+              className="rounded-full bg-[var(--subtle)] p-2 text-[var(--secondary)] hover:text-[var(--text)]"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         {exercise.secondaryMuscles && exercise.secondaryMuscles.length > 0 && (

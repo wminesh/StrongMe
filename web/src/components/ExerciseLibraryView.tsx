@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Plus, Info, Check, X } from 'lucide-react';
+import { Search, Plus, Info, Check, X, Star } from 'lucide-react';
 import type { Exercise, ExerciseKind } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { formatSetFull, getLastSessionSets } from '../utils/workoutLogic';
@@ -20,10 +20,20 @@ export const ExerciseLibraryView: React.FC<{
   onSelect?: (ex: Exercise) => void;
   onClose?: () => void;
 }> = ({ selectionMode = false, onSelect, onClose }) => {
-  const { exercises, workouts, weightUnit, addCustomExercise } = useWorkoutStore();
+  const {
+    exercises,
+    workouts,
+    weightUnit,
+    availableEquipment,
+    favoriteExerciseIDs,
+    toggleFavoriteExercise,
+    addCustomExercise,
+  } = useWorkoutStore();
   const [search, setSearch] = useState('');
   const [muscleFilter, setMuscleFilter] = useState('All');
   const [equipmentFilter, setEquipmentFilter] = useState('All');
+  const [starredOnly, setStarredOnly] = useState(false);
+  const [myGymOnly, setMyGymOnly] = useState(false);
   const [detailEx, setDetailEx] = useState<Exercise | null>(null);
   const [showNewModal, setShowNewModal] = useState(false);
 
@@ -43,9 +53,17 @@ export const ExerciseLibraryView: React.FC<{
     return ['All', ...Array.from(s).sort()];
   }, [exercises]);
 
+  const favSet = useMemo(() => new Set(favoriteExerciseIDs), [favoriteExerciseIDs]);
+  const gymEqSet = useMemo(
+    () => new Set(availableEquipment.map((eq) => eq.toLowerCase())),
+    [availableEquipment]
+  );
+
   const grouped = useMemo(() => {
     const filtered = exercises
       .filter((e) => !e.archived)
+      .filter((e) => !starredOnly || favSet.has(e.id))
+      .filter((e) => !myGymOnly || gymEqSet.size === 0 || gymEqSet.has(e.equipment.toLowerCase()))
       .filter((e) => muscleFilter === 'All' || e.muscleGroup === muscleFilter)
       .filter((e) => equipmentFilter === 'All' || e.equipment === equipmentFilter)
       .filter((e) => matchesExerciseQuery(e, search))
@@ -59,7 +77,7 @@ export const ExerciseLibraryView: React.FC<{
       map.set(letter, arr);
     }
     return Array.from(map.entries());
-  }, [exercises, search, muscleFilter, equipmentFilter]);
+  }, [exercises, search, muscleFilter, equipmentFilter, starredOnly, myGymOnly, favSet, gymEqSet]);
 
   const handleCreateCustom = (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,6 +158,33 @@ export const ExerciseLibraryView: React.FC<{
             </option>
           ))}
         </select>
+
+        <button
+          type="button"
+          onClick={() => setStarredOnly((v) => !v)}
+          className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+            starredOnly
+              ? 'border-[#ffcc1a] bg-[#ffcc1a]/15 text-[#ffcc1a]'
+              : 'border-[var(--card-border)] bg-[var(--card)] text-[var(--secondary)]'
+          }`}
+        >
+          <Star className={`h-3.5 w-3.5 ${starredOnly ? 'fill-[#ffcc1a]' : ''}`} />
+          <span>Starred</span>
+        </button>
+
+        {availableEquipment.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setMyGymOnly((v) => !v)}
+            className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-3 py-1.5 text-xs font-semibold transition ${
+              myGymOnly
+                ? 'border-[#00e0f2] bg-[#00e0f2]/15 text-[#00e0f2]'
+                : 'border-[var(--card-border)] bg-[var(--card)] text-[var(--secondary)]'
+            }`}
+          >
+            <span>My Gym ({availableEquipment.length})</span>
+          </button>
+        )}
       </div>
 
       {/* Grouped List */}
@@ -184,7 +229,24 @@ export const ExerciseLibraryView: React.FC<{
                         )}
                       </div>
 
-                      <div className="flex shrink-0 items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFavoriteExercise(ex.id);
+                          }}
+                          className={`rounded-full p-1.5 transition ${
+                            favSet.has(ex.id)
+                              ? 'text-[#ffcc1a]'
+                              : 'text-[var(--secondary)] hover:text-[#ffcc1a]'
+                          }`}
+                          title={favSet.has(ex.id) ? 'Remove from Starred' : 'Star machine/exercise'}
+                        >
+                          <Star
+                            className={`h-4 w-4 ${favSet.has(ex.id) ? 'fill-[#ffcc1a]' : ''}`}
+                          />
+                        </button>
                         <button
                           onClick={(e) => {
                             e.stopPropagation();

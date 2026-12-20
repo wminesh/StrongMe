@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   Play,
   Copy,
@@ -18,6 +18,7 @@ import {
 import type { WorkoutTemplate } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { formatDurationClock } from '../utils/workoutLogic';
+import { calculateRegionRecovery, splitRegions } from '../utils/bodyMapLogic';
 import { BodyMapView } from './BodyMapView';
 import { RoutineEditorModal } from './RoutineEditorModal';
 
@@ -44,6 +45,35 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
   const exMap = new Map(exercises.map((e) => [e.id, e.name]));
   const lastWorkout = workouts[0] ?? null;
   const recentWorkouts = workouts.slice(0, 4);
+
+  const recoverySummaryText = useMemo(() => {
+    if (workouts.length === 0) return null;
+    const recovery = calculateRegionRecovery(workouts, exercises);
+    const regions = Object.values(recovery);
+    const readyCount = regions.filter(
+      (r) => r.state === 'Ready' || r.state === 'Neglected'
+    ).length;
+    const recoveringCount = regions.filter((r) => r.state === 'Recovering').length;
+
+    const candidateSplits = ['Push', 'Pull', 'Legs'] as const;
+    let bestSplit: (typeof candidateSplits)[number] = 'Push';
+    let bestScore = -1;
+    for (const sp of candidateSplits) {
+      const spRegions = splitRegions(sp);
+      const avg =
+        spRegions.reduce((sum, r) => sum + recovery[r].readinessPercent, 0) /
+        spRegions.length;
+      if (avg > bestScore) {
+        bestScore = avg;
+        bestSplit = sp;
+      }
+    }
+
+    const parts = [`${readyCount} Ready`];
+    if (recoveringCount > 0) parts.push(`${recoveringCount} Recovering`);
+    parts.push(`Suggested: ${bestSplit}`);
+    return parts.join(' · ');
+  }, [workouts, exercises]);
 
   return (
     <div className="space-y-6">
@@ -94,7 +124,7 @@ export const TrainHomeView: React.FC<{ onOpenHistory: () => void }> = ({ onOpenH
             <div>
               <div className="text-sm font-bold">Body Map & Smart Coach</div>
               <div className="text-xs text-[var(--secondary)]">
-                Check muscle recovery & generate a tailored session
+                {recoverySummaryText ?? 'Check muscle recovery & generate a tailored session'}
               </div>
             </div>
           </div>
