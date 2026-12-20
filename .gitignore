@@ -1,7 +1,4 @@
 .DS_Store
-.build/
-xcuserdata/
-*.xcuserstate
 web/node_modules/
 web/dist/
 web/.env
