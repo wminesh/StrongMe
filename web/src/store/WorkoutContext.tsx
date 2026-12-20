@@ -180,8 +180,23 @@ function loadInitialSnapshot(): StoreSnapshot {
     themeMode: 'Dark',
     deletedExerciseIDs: [],
     favoriteExerciseIDs: [],
-    updatedAt: new Date().toISOString(),
+    // Epoch 0 so an empty/fresh local store (e.g. newly added Home Screen PWA)
+    // never appears newer than an existing cloud snapshot on first sign-in.
+    updatedAt: new Date(0).toISOString(),
   };
+}
+
+function hasUserData(snap: Pick<StoreSnapshot, 'workouts' | 'activeWorkout'>): boolean {
+  return (snap.workouts?.length ?? 0) > 0 || snap.activeWorkout !== null;
+}
+
+function mergeWorkouts(primary: Workout[], secondary: Workout[]): Workout[] {
+  const byId = new Map<string, Workout>();
+  for (const w of secondary) byId.set(w.id, w);
+  for (const w of primary) byId.set(w.id, w);
+  return Array.from(byId.values()).sort(
+    (a, b) => new Date(b.startedAt).getTime() - new Date(a.startedAt).getTime()
+  );
 }
 
 export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -201,6 +216,9 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const cloudSyncTimer = useRef<number | null>(null);
   const skipNextCloudPush = useRef(false);
+  const snapshotRef = useRef(snapshot);
+  snapshotRef.current = snapshot;
+  const pulledUserIdRef = useRef<string | null>(null);
 
   // 1-second ticker for workout clock & rest timer
   useEffect(() => {
@@ -237,49 +255,6 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, [snapshot]);
 
-  const pullFromCloud = useCallback(async (currentUser: User) => {
-    const client = getSupabaseClient();
-    if (!client) return;
-    setSyncStatus('syncing');
-    setSyncError(null);
-    try {
-      const { data, error } = await client
-        .from('user_store')
-        .select('snapshot, updated_at')
-        .eq('user_id', currentUser.id)
-        .maybeSingle();
-
-      if (error) throw error;
-
-      if (data?.snapshot) {
-        const cloudSnap = data.snapshot as StoreSnapshot;
-        const cloudTime = new Date(cloudSnap.updatedAt ?? data.updated_at ?? 0).getTime();
-        const localTime = new Date(snapshot.updatedAt ?? 0).getTime();
-
-        if (cloudTime > localTime) {
-          skipNextCloudPush.current = true;
-          setSnapshot((prev) => {
-            const mergedExercises = mergeWithDefaultExercises(
-              cloudSnap.exercises,
-              cloudSnap.deletedExerciseIDs ?? prev.deletedExerciseIDs
-            );
-            return {
-              ...prev,
-              ...cloudSnap,
-              exercises: mergedExercises,
-              templates: mergeDefaultTemplates(cloudSnap.templates, mergedExercises),
-            };
-          });
-        }
-      }
-      setSyncStatus('synced');
-      setLastSyncedAt(new Date().toISOString());
-    } catch (err) {
-      setSyncStatus('error');
-      setSyncError(err instanceof Error ? err.message : 'Failed to sync with Supabase');
-    }
-  }, [snapshot.updatedAt]);
-
   const pushToCloud = useCallback(async (currentUser: User, snap: StoreSnapshot) => {
     const client = getSupabaseClient();
     if (!client) return;
@@ -300,6 +275,73 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     }
   }, []);
 
+  const pullFromCloud = useCallback(async (currentUser: User) => {
+    const client = getSupabaseClient();
+    if (!client) return;
+    if (cloudSyncTimer.current) {
+      window.clearTimeout(cloudSyncTimer.current);
+      cloudSyncTimer.current = null;
+    }
+    setSyncStatus('syncing');
+    setSyncError(null);
+    try {
+      const { data, error } = await client
+        .from('user_store')
+        .select('snapshot, updated_at')
+        .eq('user_id', currentUser.id)
+        .maybeSingle();
+
+      if (error) throw error;
+
+      const localSnap = snapshotRef.current;
+      const localTime = new Date(localSnap.updatedAt ?? 0).getTime();
+
+      if (data?.snapshot) {
+        const cloudSnap = data.snapshot as StoreSnapshot;
+        const cloudTime = new Date(cloudSnap.updatedAt ?? data.updated_at ?? 0).getTime();
+
+        if (!hasUserData(cloudSnap) && hasUserData(localSnap)) {
+          // Never overwrite non-empty local workouts/activeWorkout with an empty cloud snapshot
+          await pushToCloud(currentUser, localSnap);
+          pulledUserIdRef.current = currentUser.id;
+          return;
+        }
+
+        if (!hasUserData(localSnap) || cloudTime >= localTime) {
+          skipNextCloudPush.current = true;
+          setSnapshot((prev) => {
+            const mergedExercises = mergeWithDefaultExercises(
+              cloudSnap.exercises,
+              cloudSnap.deletedExerciseIDs ?? prev.deletedExerciseIDs
+            );
+            return {
+              ...prev,
+              ...cloudSnap,
+              exercises: mergedExercises,
+              workouts: mergeWorkouts(cloudSnap.workouts ?? [], prev.workouts ?? []),
+              activeWorkout: cloudSnap.activeWorkout ?? prev.activeWorkout ?? null,
+              templates: mergeDefaultTemplates(cloudSnap.templates, mergedExercises),
+            };
+          });
+        } else if (hasUserData(localSnap)) {
+          await pushToCloud(currentUser, localSnap);
+          pulledUserIdRef.current = currentUser.id;
+          return;
+        }
+      } else if (hasUserData(localSnap)) {
+        await pushToCloud(currentUser, localSnap);
+        pulledUserIdRef.current = currentUser.id;
+        return;
+      }
+      pulledUserIdRef.current = currentUser.id;
+      setSyncStatus('synced');
+      setLastSyncedAt(new Date().toISOString());
+    } catch (err) {
+      setSyncStatus('error');
+      setSyncError(err instanceof Error ? err.message : 'Failed to sync with Supabase');
+    }
+  }, [pushToCloud]);
+
   // Auth listener
   useEffect(() => {
     const client = getSupabaseClient();
@@ -313,22 +355,29 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       const u = data.session?.user ?? null;
       setUser(u);
       if (u) pullFromCloud(u);
-      else setSyncStatus('local');
+      else {
+        pulledUserIdRef.current = null;
+        setSyncStatus('local');
+      }
     });
 
     const { data: sub } = client.auth.onAuthStateChange((_event, session) => {
       const u = session?.user ?? null;
       setUser(u);
       if (u) pullFromCloud(u);
-      else setSyncStatus('local');
+      else {
+        pulledUserIdRef.current = null;
+        setSyncStatus('local');
+      }
     });
 
     return () => sub.subscription.unsubscribe();
-  }, [authVersion]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [authVersion, pullFromCloud]);
 
   // Debounced cloud push when snapshot changes
   useEffect(() => {
     if (!user) return;
+    if (pulledUserIdRef.current !== user.id) return;
     if (skipNextCloudPush.current) {
       skipNextCloudPush.current = false;
       return;
@@ -1206,7 +1255,6 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     lastSyncedAt,
     syncNow: async () => {
       if (user) {
-        await pushToCloud(user, snapshot);
         await pullFromCloud(user);
       }
     },
