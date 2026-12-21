@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Search, Plus, Info, Check, X, Star, Archive } from 'lucide-react';
+import { Search, Plus, Info, Check, X, Star, Archive, Dumbbell } from 'lucide-react';
 import type { Exercise, ExerciseKind } from '../types/models';
 import { useWorkoutStore } from '../store/WorkoutContext';
 import { formatSetFull, getLastSessionSets } from '../utils/workoutLogic';
@@ -217,21 +217,40 @@ export const ExerciseLibraryView: React.FC<{
                       }}
                       className="flex cursor-pointer items-center justify-between gap-3 px-5 py-3.5 transition hover:bg-[var(--subtle)]/50"
                     >
-                      <div className="min-w-0">
-                        <div className="truncate font-semibold text-[var(--text)]">{ex.name}</div>
-                        <div className="mt-0.5 text-xs text-[var(--secondary)]">
-                          {ex.muscleGroup} · {ex.equipment}
-                          {ex.isCustom && (
-                            <span className="ml-2 rounded bg-[#ff591f]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#ff591f]">
-                              Custom
-                            </span>
-                          )}
-                        </div>
-                        {bestLast && (
-                          <div className="mt-1 tabular-nums text-xs font-medium text-[var(--cool-cyan)]">
-                            Last: {formatSetFull(bestLast, weightUnit, ex.kind)}
+                      <div className="flex min-w-0 items-center gap-3">
+                        {ex.imageAsset ? (
+                          <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl border border-[var(--card-border)] bg-white p-0.5">
+                            <img
+                              src={ex.imageAsset}
+                              alt=""
+                              className="h-full w-full object-contain"
+                              loading="lazy"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                              }}
+                            />
+                          </div>
+                        ) : (
+                          <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[var(--card-border)] bg-[var(--subtle)] text-[var(--secondary)]">
+                            <Dumbbell className="h-4 w-4" />
                           </div>
                         )}
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold text-[var(--text)]">{ex.name}</div>
+                          <div className="mt-0.5 text-xs text-[var(--secondary)]">
+                            {ex.muscleGroup} · {ex.equipment}
+                            {ex.isCustom && (
+                              <span className="ml-2 rounded bg-[#ff591f]/15 px-1.5 py-0.5 text-[10px] font-semibold text-[#ff591f]">
+                                Custom
+                              </span>
+                            )}
+                          </div>
+                          {bestLast && (
+                            <div className="mt-1 tabular-nums text-xs font-medium text-[var(--cool-cyan)]">
+                              Last: {formatSetFull(bestLast, weightUnit, ex.kind)}
+                            </div>
+                          )}
+                        </div>
                       </div>
 
                       <div className="flex shrink-0 items-center gap-1.5">

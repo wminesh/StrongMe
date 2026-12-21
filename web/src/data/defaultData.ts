@@ -29,6 +29,7 @@ export function loadDefaultExercises(): Exercise[] {
       category: raw.category ? String(raw.category) : String(raw.equipment ?? 'Other'),
       kind: kindStr,
       instructions: Array.isArray(raw.instructions) ? raw.instructions.map(String) : [],
+      imageAsset: typeof raw.imageAsset === 'string' && raw.imageAsset ? raw.imageAsset : undefined,
       isCustom: false,
       archived: false,
     };

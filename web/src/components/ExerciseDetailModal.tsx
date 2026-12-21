@@ -77,6 +77,20 @@ export const ExerciseDetailModal: React.FC<{
           </div>
         )}
 
+        {currentExercise.imageAsset && (
+          <div className="mt-4 flex justify-center overflow-hidden rounded-2xl border border-[var(--card-border)] bg-white p-3">
+            <img
+              src={currentExercise.imageAsset}
+              alt={`${currentExercise.name} demonstration`}
+              className="h-44 w-44 object-contain"
+              loading="lazy"
+              onError={(e) => {
+                (e.currentTarget.parentElement as HTMLElement | null)?.classList.add('hidden');
+              }}
+            />
+          </div>
+        )}
+
         {currentExercise.instructions && currentExercise.instructions.length > 0 && (
           <div className="mt-5">
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[var(--secondary)]">
