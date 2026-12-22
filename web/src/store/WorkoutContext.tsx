@@ -2,6 +2,7 @@ import React, { createContext, useContext, useEffect, useMemo, useRef, useState,
 import type { User } from '@supabase/supabase-js';
 import type {
   AppThemeMode,
+  AudioCueStyle,
   Exercise,
   LoggedSet,
   StoreSnapshot,
@@ -14,8 +15,8 @@ import type {
 } from '../types/models';
 import { createWarmupItemsFromPreset, resetWarmupItems } from '../data/warmupPresets';
 import { buildDefaultTemplates, loadDefaultExercises, mergeDefaultTemplates } from '../data/defaultData';
-import { createEmptySet } from '../utils/workoutLogic';
-import { playAudioCue, unlockAudioContext } from '../utils/audioCues';
+import { buildSummaryRecaps, createEmptySet } from '../utils/workoutLogic';
+import { type AudioCueType, playAudioCue, unlockAudioContext } from '../utils/audioCues';
 import { getSupabaseClient } from '../lib/supabase';
 
 const STORAGE_KEY = 'StrongMe.WebStore.v1';
@@ -33,6 +34,10 @@ interface WorkoutContextValue {
   rpeEnabled: boolean;
   defaultRestSeconds: number;
   audioCuesEnabled: boolean;
+  audioCueVolume: number;
+  audioCueStyle: AudioCueStyle;
+  restCountdownPips: boolean;
+  hapticsEnabled: boolean;
   restEndsAt: string | null;
   restIsPaused: boolean;
   restSecondsRemaining: number;
@@ -55,6 +60,10 @@ interface WorkoutContextValue {
   setRpeEnabled: (enabled: boolean) => void;
   setDefaultRestSeconds: (sec: number) => void;
   setAudioCuesEnabled: (enabled: boolean) => void;
+  setAudioCueVolume: (volume: number) => void;
+  setAudioCueStyle: (style: AudioCueStyle) => void;
+  setRestCountdownPips: (enabled: boolean) => void;
+  setHapticsEnabled: (enabled: boolean) => void;
   setShowSavedSummary: (w: Workout | null) => void;
 
   startEmptyWorkout: (name?: string) => void;
@@ -162,6 +171,10 @@ function loadInitialSnapshot(): StoreSnapshot {
         rpeEnabled: parsed.rpeEnabled ?? false,
         defaultRestSeconds: parsed.defaultRestSeconds ?? 90,
         audioCuesEnabled: parsed.audioCuesEnabled ?? true,
+        audioCueVolume: parsed.audioCueVolume ?? 1,
+        audioCueStyle: parsed.audioCueStyle ?? 'chime',
+        restCountdownPips: parsed.restCountdownPips ?? true,
+        hapticsEnabled: parsed.hapticsEnabled ?? true,
         restEndsAt: parsed.restEndsAt ?? null,
         themeMode: parsed.themeMode ?? 'Dark',
         deletedExerciseIDs: parsed.deletedExerciseIDs ?? [],
@@ -182,6 +195,10 @@ function loadInitialSnapshot(): StoreSnapshot {
     rpeEnabled: false,
     defaultRestSeconds: 90,
     audioCuesEnabled: true,
+    audioCueVolume: 1,
+    audioCueStyle: 'chime',
+    restCountdownPips: true,
+    hapticsEnabled: true,
     restEndsAt: null,
     themeMode: 'Dark',
     deletedExerciseIDs: [],
@@ -226,10 +243,19 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
   snapshotRef.current = snapshot;
   const pulledUserIdRef = useRef<string | null>(null);
 
-  // 1-second ticker for workout clock & rest timer
+  // 1-second ticker for workout clock & rest timer (+ immediate catch-up on tab/app resume)
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        setNow(Date.now());
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   // Apply theme class to <html> and listen for OS theme changes in System mode
@@ -412,19 +438,48 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
   }, [snapshot.restEndsAt, restIsPaused, restPausedRemaining, now]);
 
   const audioCuesEnabled = snapshot.audioCuesEnabled ?? true;
+  const audioCueVolume = snapshot.audioCueVolume ?? 1;
+  const audioCueStyle: AudioCueStyle = snapshot.audioCueStyle ?? 'chime';
+  const restCountdownPips = snapshot.restCountdownPips ?? true;
+  const hapticsEnabled = snapshot.hapticsEnabled ?? true;
+
+  const fireCue = useCallback(
+    (cue: AudioCueType) => {
+      playAudioCue(cue, {
+        enabled: audioCuesEnabled,
+        volume: audioCueVolume,
+        style: audioCueStyle,
+        haptics: hapticsEnabled,
+      });
+    },
+    [audioCuesEnabled, audioCueVolume, audioCueStyle, hapticsEnabled]
+  );
+
   const restCueFiredForRef = useRef<string | null>(
     snapshot.restEndsAt && new Date(snapshot.restEndsAt).getTime() <= Date.now()
       ? snapshot.restEndsAt
       : null
   );
+  const restPipFiredForRef = useRef<string | null>(null);
 
   useEffect(() => {
     if (!snapshot.restEndsAt || restIsPaused) return;
+    if (
+      restCountdownPips &&
+      restSecondsRemaining >= 1 &&
+      restSecondsRemaining <= 3
+    ) {
+      const pipKey = `${snapshot.restEndsAt}:${restSecondsRemaining}`;
+      if (restPipFiredForRef.current !== pipKey) {
+        restPipFiredForRef.current = pipKey;
+        fireCue('restTick');
+      }
+    }
     if (restSecondsRemaining === 0 && restCueFiredForRef.current !== snapshot.restEndsAt) {
       restCueFiredForRef.current = snapshot.restEndsAt;
-      playAudioCue('restComplete', audioCuesEnabled);
+      fireCue('restComplete');
     }
-  }, [snapshot.restEndsAt, restIsPaused, restSecondsRemaining, audioCuesEnabled]);
+  }, [snapshot.restEndsAt, restIsPaused, restSecondsRemaining, restCountdownPips, fireCue]);
 
   const startRestTimer = useCallback(
     (seconds?: number) => {
@@ -483,7 +538,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const startEmptyWorkout = useCallback(
     (name = 'New Workout') => {
       setIsMinimized(false);
-      playAudioCue('workoutStart', audioCuesEnabled);
+      fireCue('workoutStart');
       updateSnapshot((prev) => ({
         ...prev,
         activeWorkout: {
@@ -495,13 +550,13 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
       }));
     },
-    [audioCuesEnabled, updateSnapshot]
+    [fireCue, updateSnapshot]
   );
 
   const startWarmupWorkout = useCallback(
     (focus: WarmupFocus = 'General') => {
       setIsMinimized(false);
-      playAudioCue('workoutStart', audioCuesEnabled);
+      fireCue('workoutStart');
       const warmupItems = createWarmupItemsFromPreset(focus);
       const workoutName = focus === 'General' ? 'Warm-Up & Workout' : `${focus} Workout`;
       updateSnapshot((prev) => ({
@@ -516,7 +571,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
       }));
     },
-    [audioCuesEnabled, updateSnapshot]
+    [fireCue, updateSnapshot]
   );
 
   const applyWarmupPresetToActiveWorkout = useCallback(
@@ -607,7 +662,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const startWorkoutFromTemplate = useCallback(
     (template: WorkoutTemplate) => {
       setIsMinimized(false);
-      playAudioCue('workoutStart', audioCuesEnabled);
+      fireCue('workoutStart');
       const clonedExercises: WorkoutExercise[] = template.exercises.map((ex, idx) => ({
         ...ex,
         id: crypto.randomUUID(),
@@ -636,13 +691,13 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ),
       }));
     },
-    [audioCuesEnabled, updateSnapshot]
+    [fireCue, updateSnapshot]
   );
 
   const copyWorkoutToNew = useCallback(
     (workout: Workout) => {
       setIsMinimized(false);
-      playAudioCue('workoutStart', audioCuesEnabled);
+      fireCue('workoutStart');
       const clonedExercises: WorkoutExercise[] = workout.exercises.map((ex, idx) => ({
         ...ex,
         id: crypto.randomUUID(),
@@ -668,13 +723,13 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
       }));
     },
-    [audioCuesEnabled, updateSnapshot]
+    [fireCue, updateSnapshot]
   );
 
   const startWorkoutWithExercises = useCallback(
     (name: string, exercises: WorkoutExercise[], warmup?: WarmupItem[]) => {
       setIsMinimized(false);
-      playAudioCue('workoutStart', audioCuesEnabled);
+      fireCue('workoutStart');
       updateSnapshot((prev) => ({
         ...prev,
         activeWorkout: {
@@ -687,7 +742,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
       }));
     },
-    [audioCuesEnabled, updateSnapshot]
+    [fireCue, updateSnapshot]
   );
 
   const renameActiveWorkout = useCallback(
@@ -705,6 +760,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setRestIsPaused(false);
     setIsMinimized(false);
     let finished: Workout | null = null;
+    let hasPR = false;
     updateSnapshot((prev) => {
       if (!prev.activeWorkout) return prev;
       finished = {
@@ -712,6 +768,12 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         name: prev.activeWorkout.name.trim() || 'Workout',
         endedAt: new Date().toISOString(),
       };
+      hasPR = buildSummaryRecaps(
+        finished,
+        prev.exercises,
+        prev.workouts,
+        prev.weightUnit
+      ).some((r) => r.isRecord);
       return {
         ...prev,
         activeWorkout: null,
@@ -720,10 +782,10 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       };
     });
     if (finished) {
-      playAudioCue('workoutFinish', audioCuesEnabled);
+      fireCue(hasPR ? 'prFanfare' : 'workoutFinish');
       setShowSavedSummary(finished);
     }
-  }, [audioCuesEnabled, updateSnapshot]);
+  }, [fireCue, updateSnapshot]);
 
   const discardActiveWorkout = useCallback(() => {
     setRestIsPaused(false);
@@ -992,7 +1054,14 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     (workoutExerciseId: string, setId: string) => {
       const targetEx = snapshot.activeWorkout?.exercises.find((e) => e.id === workoutExerciseId);
       const targetSet = targetEx?.sets.find((s) => s.id === setId);
-      const shouldStartRest = Boolean(targetSet && !targetSet.completed && !targetSet.isWarmup);
+      const completing = Boolean(targetSet && !targetSet.completed);
+      const shouldStartRest = Boolean(completing && !targetSet?.isWarmup);
+      const finishesExercise = Boolean(
+        completing &&
+          targetEx &&
+          targetEx.sets.length > 0 &&
+          targetEx.sets.every((s) => s.id === setId || s.completed)
+      );
 
       updateSnapshot((prev) => {
         if (!prev.activeWorkout) return prev;
@@ -1012,9 +1081,10 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
           },
         };
       });
+      if (finishesExercise) fireCue('exerciseComplete');
       if (shouldStartRest) startRestTimer();
     },
-    [snapshot.activeWorkout, updateSnapshot, startRestTimer]
+    [snapshot.activeWorkout, updateSnapshot, fireCue, startRestTimer]
   );
 
   const toggleSetWarmup = useCallback(
@@ -1309,6 +1379,10 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     rpeEnabled: snapshot.rpeEnabled,
     defaultRestSeconds: snapshot.defaultRestSeconds,
     audioCuesEnabled,
+    audioCueVolume,
+    audioCueStyle,
+    restCountdownPips,
+    hapticsEnabled,
     restEndsAt: snapshot.restEndsAt,
     restIsPaused,
     restSecondsRemaining,
@@ -1333,6 +1407,14 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       updateSnapshot((p) => ({ ...p, defaultRestSeconds })),
     setAudioCuesEnabled: (audioCuesEnabled) =>
       updateSnapshot((p) => ({ ...p, audioCuesEnabled })),
+    setAudioCueVolume: (audioCueVolume) =>
+      updateSnapshot((p) => ({ ...p, audioCueVolume: Math.max(0, Math.min(1, audioCueVolume)) })),
+    setAudioCueStyle: (audioCueStyle) =>
+      updateSnapshot((p) => ({ ...p, audioCueStyle })),
+    setRestCountdownPips: (restCountdownPips) =>
+      updateSnapshot((p) => ({ ...p, restCountdownPips })),
+    setHapticsEnabled: (hapticsEnabled) =>
+      updateSnapshot((p) => ({ ...p, hapticsEnabled })),
     setShowSavedSummary,
     startEmptyWorkout,
     startWarmupWorkout,

@@ -10,6 +10,8 @@ export type WeightUnit = 'kg' | 'lb';
 
 export type AppThemeMode = 'Dark' | 'Light' | 'System';
 
+export type AudioCueStyle = 'chime' | 'beep' | 'bell';
+
 export interface Exercise {
   id: string;
   name: string;
@@ -148,6 +150,10 @@ export interface StoreSnapshot {
   rpeEnabled: boolean;
   defaultRestSeconds: number;
   audioCuesEnabled?: boolean;
+  audioCueVolume?: number;
+  audioCueStyle?: AudioCueStyle;
+  restCountdownPips?: boolean;
+  hapticsEnabled?: boolean;
   restEndsAt: string | null;
   themeMode: AppThemeMode;
   deletedExerciseIDs: string[];

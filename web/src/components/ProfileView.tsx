@@ -13,8 +13,9 @@ import {
   ChevronUp,
 } from 'lucide-react';
 import { useWorkoutStore } from '../store/WorkoutContext';
-import type { AppThemeMode, WeightUnit } from '../types/models';
+import type { AppThemeMode, AudioCueStyle, WeightUnit } from '../types/models';
 import { exportWorkoutsCSV } from '../utils/workoutLogic';
+import { type AudioCueType, playAudioCue } from '../utils/audioCues';
 import {
   SUPABASE_SCHEMA_SQL,
   getSupabaseClient,
@@ -31,6 +32,10 @@ export const ProfileView: React.FC = () => {
     rpeEnabled,
     defaultRestSeconds,
     audioCuesEnabled,
+    audioCueVolume,
+    audioCueStyle,
+    restCountdownPips,
+    hapticsEnabled,
     themeMode,
     user,
     syncStatus,
@@ -40,6 +45,10 @@ export const ProfileView: React.FC = () => {
     setRpeEnabled,
     setDefaultRestSeconds,
     setAudioCuesEnabled,
+    setAudioCueVolume,
+    setAudioCueStyle,
+    setRestCountdownPips,
+    setHapticsEnabled,
     setThemeMode,
     syncNow,
     refreshAuth,
@@ -233,6 +242,102 @@ export const ProfileView: React.FC = () => {
               <span
                 className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition ${
                   audioCuesEnabled ? 'left-5.5' : 'left-0.5'
+                }`}
+              />
+            </button>
+          </div>
+
+          {audioCuesEnabled && (
+            <>
+              <div className="flex items-center justify-between gap-4 px-5 py-4 text-sm">
+                <span className="shrink-0 tabular-nums">
+                  Cue Volume: {Math.round(audioCueVolume * 100)}%
+                </span>
+                <div className="flex flex-1 items-center justify-end gap-2">
+                  <input
+                    type="range"
+                    min={0.1}
+                    max={1}
+                    step={0.1}
+                    value={audioCueVolume}
+                    onChange={(e) => setAudioCueVolume(Number(e.target.value))}
+                    className="w-28 accent-[#0dd966]"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between px-5 py-4 text-sm">
+                <span>Sound Style</span>
+                <select
+                  value={audioCueStyle}
+                  onChange={(e) => setAudioCueStyle(e.target.value as AudioCueStyle)}
+                  className="rounded-lg bg-[var(--subtle)] px-3 py-1.5 text-xs font-bold"
+                >
+                  <option value="chime">Chime</option>
+                  <option value="beep">Beep</option>
+                  <option value="bell">Bell</option>
+                </select>
+              </div>
+
+              <div className="flex items-center justify-between px-5 py-3.5 text-sm">
+                <span className="text-[var(--secondary)]">Preview Cues</span>
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  {(
+                    [
+                      ['workoutStart', 'Start'],
+                      ['restComplete', 'Rest'],
+                      ['exerciseComplete', 'Exercise'],
+                      ['prFanfare', 'PR'],
+                    ] as [AudioCueType, string][]
+                  ).map(([cue, label]) => (
+                    <button
+                      key={cue}
+                      type="button"
+                      onClick={() =>
+                        playAudioCue(cue, {
+                          enabled: true,
+                          volume: audioCueVolume,
+                          style: audioCueStyle,
+                          haptics: hapticsEnabled,
+                        })
+                      }
+                      className="rounded-lg bg-[var(--subtle)] px-2.5 py-1 text-xs font-bold hover:bg-[var(--pill)]"
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between px-5 py-4 text-sm">
+                <span>3-2-1 Rest Countdown Pips</span>
+                <button
+                  onClick={() => setRestCountdownPips(!restCountdownPips)}
+                  className={`relative h-7 w-12 rounded-full transition ${
+                    restCountdownPips ? 'bg-[#0dd966]' : 'bg-[var(--pill)]'
+                  }`}
+                >
+                  <span
+                    className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition ${
+                      restCountdownPips ? 'left-5.5' : 'left-0.5'
+                    }`}
+                  />
+                </button>
+              </div>
+            </>
+          )}
+
+          <div className="flex items-center justify-between px-5 py-4 text-sm">
+            <span>Vibration Feedback (Mobile)</span>
+            <button
+              onClick={() => setHapticsEnabled(!hapticsEnabled)}
+              className={`relative h-7 w-12 rounded-full transition ${
+                hapticsEnabled ? 'bg-[#0dd966]' : 'bg-[var(--pill)]'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition ${
+                  hapticsEnabled ? 'left-5.5' : 'left-0.5'
                 }`}
               />
             </button>
