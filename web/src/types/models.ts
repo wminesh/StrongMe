@@ -147,6 +147,7 @@ export interface StoreSnapshot {
   weightUnit: WeightUnit;
   rpeEnabled: boolean;
   defaultRestSeconds: number;
+  audioCuesEnabled?: boolean;
   restEndsAt: string | null;
   themeMode: AppThemeMode;
   deletedExerciseIDs: string[];

@@ -15,6 +15,7 @@ import type {
 import { createWarmupItemsFromPreset, resetWarmupItems } from '../data/warmupPresets';
 import { buildDefaultTemplates, loadDefaultExercises, mergeDefaultTemplates } from '../data/defaultData';
 import { createEmptySet } from '../utils/workoutLogic';
+import { playAudioCue, unlockAudioContext } from '../utils/audioCues';
 import { getSupabaseClient } from '../lib/supabase';
 
 const STORAGE_KEY = 'StrongMe.WebStore.v1';
@@ -31,6 +32,7 @@ interface WorkoutContextValue {
   weightUnit: WeightUnit;
   rpeEnabled: boolean;
   defaultRestSeconds: number;
+  audioCuesEnabled: boolean;
   restEndsAt: string | null;
   restIsPaused: boolean;
   restSecondsRemaining: number;
@@ -52,6 +54,7 @@ interface WorkoutContextValue {
   setWeightUnit: (unit: WeightUnit) => void;
   setRpeEnabled: (enabled: boolean) => void;
   setDefaultRestSeconds: (sec: number) => void;
+  setAudioCuesEnabled: (enabled: boolean) => void;
   setShowSavedSummary: (w: Workout | null) => void;
 
   startEmptyWorkout: (name?: string) => void;
@@ -158,6 +161,7 @@ function loadInitialSnapshot(): StoreSnapshot {
         weightUnit: parsed.weightUnit ?? 'kg',
         rpeEnabled: parsed.rpeEnabled ?? false,
         defaultRestSeconds: parsed.defaultRestSeconds ?? 90,
+        audioCuesEnabled: parsed.audioCuesEnabled ?? true,
         restEndsAt: parsed.restEndsAt ?? null,
         themeMode: parsed.themeMode ?? 'Dark',
         deletedExerciseIDs: parsed.deletedExerciseIDs ?? [],
@@ -177,6 +181,7 @@ function loadInitialSnapshot(): StoreSnapshot {
     weightUnit: 'kg',
     rpeEnabled: false,
     defaultRestSeconds: 90,
+    audioCuesEnabled: true,
     restEndsAt: null,
     themeMode: 'Dark',
     deletedExerciseIDs: [],
@@ -406,8 +411,24 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     return Math.max(0, diff);
   }, [snapshot.restEndsAt, restIsPaused, restPausedRemaining, now]);
 
+  const audioCuesEnabled = snapshot.audioCuesEnabled ?? true;
+  const restCueFiredForRef = useRef<string | null>(
+    snapshot.restEndsAt && new Date(snapshot.restEndsAt).getTime() <= Date.now()
+      ? snapshot.restEndsAt
+      : null
+  );
+
+  useEffect(() => {
+    if (!snapshot.restEndsAt || restIsPaused) return;
+    if (restSecondsRemaining === 0 && restCueFiredForRef.current !== snapshot.restEndsAt) {
+      restCueFiredForRef.current = snapshot.restEndsAt;
+      playAudioCue('restComplete', audioCuesEnabled);
+    }
+  }, [snapshot.restEndsAt, restIsPaused, restSecondsRemaining, audioCuesEnabled]);
+
   const startRestTimer = useCallback(
     (seconds?: number) => {
+      if (audioCuesEnabled) unlockAudioContext();
       const dur = seconds ?? snapshot.defaultRestSeconds;
       setRestIsPaused(false);
       updateSnapshot((prev) => ({
@@ -415,11 +436,12 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         restEndsAt: new Date(Date.now() + dur * 1000).toISOString(),
       }));
     },
-    [snapshot.defaultRestSeconds, updateSnapshot]
+    [audioCuesEnabled, snapshot.defaultRestSeconds, updateSnapshot]
   );
 
   const addRestSeconds = useCallback(
     (delta: number) => {
+      if (audioCuesEnabled) unlockAudioContext();
       if (restIsPaused) {
         setRestPausedRemaining((r) => Math.max(0, r + delta));
         return;
@@ -432,10 +454,11 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         };
       });
     },
-    [restIsPaused, updateSnapshot]
+    [audioCuesEnabled, restIsPaused, updateSnapshot]
   );
 
   const togglePauseRestTimer = useCallback(() => {
+    if (audioCuesEnabled) unlockAudioContext();
     if (restIsPaused) {
       setRestIsPaused(false);
       updateSnapshot((prev) => ({
@@ -449,7 +472,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
       setRestPausedRemaining(rem);
       setRestIsPaused(true);
     }
-  }, [restIsPaused, restPausedRemaining, snapshot.restEndsAt, updateSnapshot]);
+  }, [audioCuesEnabled, restIsPaused, restPausedRemaining, snapshot.restEndsAt, updateSnapshot]);
 
   const skipRestTimer = useCallback(() => {
     setRestIsPaused(false);
@@ -460,6 +483,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const startEmptyWorkout = useCallback(
     (name = 'New Workout') => {
       setIsMinimized(false);
+      playAudioCue('workoutStart', audioCuesEnabled);
       updateSnapshot((prev) => ({
         ...prev,
         activeWorkout: {
@@ -471,12 +495,13 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
       }));
     },
-    [updateSnapshot]
+    [audioCuesEnabled, updateSnapshot]
   );
 
   const startWarmupWorkout = useCallback(
     (focus: WarmupFocus = 'General') => {
       setIsMinimized(false);
+      playAudioCue('workoutStart', audioCuesEnabled);
       const warmupItems = createWarmupItemsFromPreset(focus);
       const workoutName = focus === 'General' ? 'Warm-Up & Workout' : `${focus} Workout`;
       updateSnapshot((prev) => ({
@@ -491,7 +516,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
       }));
     },
-    [updateSnapshot]
+    [audioCuesEnabled, updateSnapshot]
   );
 
   const applyWarmupPresetToActiveWorkout = useCallback(
@@ -582,6 +607,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const startWorkoutFromTemplate = useCallback(
     (template: WorkoutTemplate) => {
       setIsMinimized(false);
+      playAudioCue('workoutStart', audioCuesEnabled);
       const clonedExercises: WorkoutExercise[] = template.exercises.map((ex, idx) => ({
         ...ex,
         id: crypto.randomUUID(),
@@ -610,12 +636,13 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         ),
       }));
     },
-    [updateSnapshot]
+    [audioCuesEnabled, updateSnapshot]
   );
 
   const copyWorkoutToNew = useCallback(
     (workout: Workout) => {
       setIsMinimized(false);
+      playAudioCue('workoutStart', audioCuesEnabled);
       const clonedExercises: WorkoutExercise[] = workout.exercises.map((ex, idx) => ({
         ...ex,
         id: crypto.randomUUID(),
@@ -641,12 +668,13 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
       }));
     },
-    [updateSnapshot]
+    [audioCuesEnabled, updateSnapshot]
   );
 
   const startWorkoutWithExercises = useCallback(
     (name: string, exercises: WorkoutExercise[], warmup?: WarmupItem[]) => {
       setIsMinimized(false);
+      playAudioCue('workoutStart', audioCuesEnabled);
       updateSnapshot((prev) => ({
         ...prev,
         activeWorkout: {
@@ -659,7 +687,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         },
       }));
     },
-    [updateSnapshot]
+    [audioCuesEnabled, updateSnapshot]
   );
 
   const renameActiveWorkout = useCallback(
@@ -691,8 +719,11 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
         workouts: [finished, ...prev.workouts],
       };
     });
-    if (finished) setShowSavedSummary(finished);
-  }, [updateSnapshot]);
+    if (finished) {
+      playAudioCue('workoutFinish', audioCuesEnabled);
+      setShowSavedSummary(finished);
+    }
+  }, [audioCuesEnabled, updateSnapshot]);
 
   const discardActiveWorkout = useCallback(() => {
     setRestIsPaused(false);
@@ -1277,6 +1308,7 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     weightUnit: snapshot.weightUnit,
     rpeEnabled: snapshot.rpeEnabled,
     defaultRestSeconds: snapshot.defaultRestSeconds,
+    audioCuesEnabled,
     restEndsAt: snapshot.restEndsAt,
     restIsPaused,
     restSecondsRemaining,
@@ -1299,6 +1331,8 @@ export const WorkoutProvider: React.FC<{ children: React.ReactNode }> = ({ child
     setRpeEnabled: (rpeEnabled) => updateSnapshot((p) => ({ ...p, rpeEnabled })),
     setDefaultRestSeconds: (defaultRestSeconds) =>
       updateSnapshot((p) => ({ ...p, defaultRestSeconds })),
+    setAudioCuesEnabled: (audioCuesEnabled) =>
+      updateSnapshot((p) => ({ ...p, audioCuesEnabled })),
     setShowSavedSummary,
     startEmptyWorkout,
     startWarmupWorkout,

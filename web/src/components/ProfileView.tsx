@@ -30,6 +30,7 @@ export const ProfileView: React.FC = () => {
     weightUnit,
     rpeEnabled,
     defaultRestSeconds,
+    audioCuesEnabled,
     themeMode,
     user,
     syncStatus,
@@ -38,6 +39,7 @@ export const ProfileView: React.FC = () => {
     setWeightUnit,
     setRpeEnabled,
     setDefaultRestSeconds,
+    setAudioCuesEnabled,
     setThemeMode,
     syncNow,
     refreshAuth,
@@ -218,6 +220,22 @@ export const ProfileView: React.FC = () => {
                 <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
+          </div>
+
+          <div className="flex items-center justify-between px-5 py-4 text-sm">
+            <span>Audio Cues (Workout &amp; Rest Timer)</span>
+            <button
+              onClick={() => setAudioCuesEnabled(!audioCuesEnabled)}
+              className={`relative h-7 w-12 rounded-full transition ${
+                audioCuesEnabled ? 'bg-[#0dd966]' : 'bg-[var(--pill)]'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 h-6 w-6 rounded-full bg-white shadow transition ${
+                  audioCuesEnabled ? 'left-5.5' : 'left-0.5'
+                }`}
+              />
+            </button>
           </div>
 
           <div className="flex items-center justify-between px-5 py-4 text-sm">
