@@ -30,7 +30,7 @@ import {
 } from '../types/models';
 import {
   createWarmupItemsFromPreset,
-  inferWarmupFocusFromRegions,
+  inferWarmupFocusFromExercises,
 } from '../data/warmupPresets';
 import {
   RECOVERY_COLORS,
@@ -76,11 +76,19 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
     warmup?: WarmupItem[];
   } | null>(null);
   const [swapTargetId, setSwapTargetId] = useState<string | null>(null);
+  const [showAddPicker, setShowAddPicker] = useState(false);
   const [savedAsRoutine, setSavedAsRoutine] = useState(false);
   const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
   const [showFineTuneMuscles, setShowFineTuneMuscles] = useState(false);
 
   const exMap = useMemo(() => new Map(exercises.map((e) => [e.id, e])), [exercises]);
+
+  const buildWarmupForExercises = (plannedExercises: WorkoutExercise[]): WarmupItem[] => {
+    const defs = plannedExercises
+      .map((w) => exMap.get(w.exerciseID))
+      .filter((e): e is Exercise => Boolean(e));
+    return createWarmupItemsFromPreset(inferWarmupFocusFromExercises(defs));
+  };
 
   const swapTargetExercise =
     swapTargetId && previewPlan
@@ -119,10 +127,9 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
       durationMinutes: duration,
     });
     setSavedAsRoutine(false);
-    const warmupFocus = inferWarmupFocusFromRegions(selectedRegions);
     setPreviewPlan({
       ...plan,
-      warmup: includeWarmup ? createWarmupItemsFromPreset(warmupFocus) : undefined,
+      warmup: includeWarmup ? buildWarmupForExercises(plan.exercises) : undefined,
     });
   };
 
@@ -155,30 +162,59 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
     if (!swapTargetId) return;
     setPreviewPlan((prev) => {
       if (!prev) return prev;
+      const nextExercises = prev.exercises.map((wEx) => {
+        if (wEx.id !== swapTargetId) return wEx;
+        const count = Math.max(1, wEx.sets.length);
+        return {
+          ...wEx,
+          exerciseID: newEx.id,
+          sets: Array.from({ length: count }, (_, idx) => createEmptySet(idx, newEx.kind)),
+        };
+      });
       return {
         ...prev,
-        exercises: prev.exercises.map((wEx) => {
-          if (wEx.id !== swapTargetId) return wEx;
-          const count = Math.max(1, wEx.sets.length);
-          return {
-            ...wEx,
-            exerciseID: newEx.id,
-            sets: Array.from({ length: count }, (_, idx) => createEmptySet(idx, newEx.kind)),
-          };
-        }),
+        exercises: nextExercises,
+        warmup: prev.warmup ? buildWarmupForExercises(nextExercises) : undefined,
       };
     });
     setSwapTargetId(null);
+    setSavedAsRoutine(false);
+  };
+
+  const handleAddExerciseToPreview = (newEx: Exercise) => {
+    setPreviewPlan((prev) => {
+      if (!prev) return prev;
+      const pos = prev.exercises.length;
+      const defaultSetsCount = 3;
+      const newWEx: WorkoutExercise = {
+        id: crypto.randomUUID(),
+        exerciseID: newEx.id,
+        position: pos,
+        orderIndex: pos,
+        plannedSets: defaultSetsCount,
+        sets: Array.from({ length: defaultSetsCount }, (_, idx) => createEmptySet(idx, newEx.kind)),
+      };
+      const nextExercises = [...prev.exercises, newWEx];
+      return {
+        ...prev,
+        exercises: nextExercises,
+        warmup: prev.warmup ? buildWarmupForExercises(nextExercises) : undefined,
+      };
+    });
+    setSavedAsRoutine(false);
+    setShowAddPicker(false);
   };
 
   const handleRemoveFromPreview = (wExId: string) => {
     setPreviewPlan((prev) => {
       if (!prev || prev.exercises.length <= 1) return prev;
+      const nextExercises = prev.exercises
+        .filter((e) => e.id !== wExId)
+        .map((e, idx) => ({ ...e, position: idx, orderIndex: idx }));
       return {
         ...prev,
-        exercises: prev.exercises
-          .filter((e) => e.id !== wExId)
-          .map((e, idx) => ({ ...e, position: idx, orderIndex: idx })),
+        exercises: nextExercises,
+        warmup: prev.warmup ? buildWarmupForExercises(nextExercises) : undefined,
       };
     });
   };
@@ -336,6 +372,15 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
           })}
         </div>
 
+        <button
+          type="button"
+          onClick={() => setShowAddPicker(true)}
+          className="flex w-full items-center justify-center gap-1.5 rounded-2xl bg-[#ff591f]/15 py-3 text-sm font-bold text-[#ff591f] transition hover:bg-[#ff591f]/25"
+        >
+          <Plus className="h-4 w-4" />
+          <span>Add Exercise</span>
+        </button>
+
         <div className="flex flex-col gap-2.5 pt-1 sm:flex-row">
           <button
             type="button"
@@ -375,6 +420,19 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
                 initialMuscleFilter={swapTargetExercise?.muscleGroup}
                 onSelect={handleSwapExercise}
                 onClose={() => setSwapTargetId(null)}
+              />
+            </div>
+          </div>
+        )}
+
+        {showAddPicker && (
+          <div className="fixed inset-0 z-[60] overflow-y-auto bg-[var(--bg)] p-4 pt-safe-4 pb-safe-4">
+            <div className="mx-auto max-w-2xl">
+              <ExerciseLibraryView
+                selectionMode
+                title="Add Exercise"
+                onSelect={handleAddExerciseToPreview}
+                onClose={() => setShowAddPicker(false)}
               />
             </div>
           </div>
