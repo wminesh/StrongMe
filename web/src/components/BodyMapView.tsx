@@ -649,30 +649,47 @@ export const BodyMapView: React.FC<{ onStarted?: () => void }> = ({ onStarted })
         </div>
       </div>
 
-      {/* Starred Gym Machines / Exercises */}
-      <div className="flex items-center justify-between rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-3.5">
-        <div className="flex items-center gap-2 text-xs">
-          <Star className="h-3.5 w-3.5 fill-[#ffcc1a] text-[var(--record-gold-text)]" />
-          <span>
+      {/* Starred Exercises */}
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-[var(--card-border)] bg-[var(--card)] px-4 py-3.5">
+        <div className="flex min-w-0 items-center gap-2 text-xs">
+          <Star className="h-3.5 w-3.5 shrink-0 fill-[#ffcc1a] text-[var(--record-gold-text)]" />
+          <span className="truncate font-semibold">
             {favoriteExerciseIDs.length > 0
-              ? `Prioritizing ${favoriteExerciseIDs.length} starred ${
-                  favoriteExerciseIDs.length === 1 ? 'exercise' : 'exercises'
-                }`
-              : 'Star your gym machines in Exercises to prioritize them'}
+              ? `Starred (${favoriteExerciseIDs.length})`
+              : 'Star exercises in Exercises to use them here'}
           </span>
         </div>
         {favoriteExerciseIDs.length > 0 && (
-          <button
-            type="button"
-            onClick={() => setFavoritesOnly((v) => !v)}
-            className={`rounded-full px-2.5 py-1 text-[11px] font-bold transition ${
-              favoritesOnly
-                ? 'bg-[#ffcc1a] text-black'
-                : 'bg-[var(--subtle)] text-[var(--secondary)]'
-            }`}
+          <div
+            role="group"
+            aria-label="Starred exercises mode"
+            className="flex shrink-0 gap-1 rounded-xl bg-[var(--subtle)] p-1 text-[11px] font-bold"
           >
-            {favoritesOnly ? 'Starred Only' : 'Prioritize'}
-          </button>
+            <button
+              type="button"
+              aria-pressed={!favoritesOnly}
+              onClick={() => setFavoritesOnly(false)}
+              className={`rounded-lg px-2.5 py-1 transition ${
+                !favoritesOnly
+                  ? 'bg-[var(--card)] text-[var(--text)] shadow-sm'
+                  : 'text-[var(--secondary)] hover:text-[var(--text)]'
+              }`}
+            >
+              Prefer
+            </button>
+            <button
+              type="button"
+              aria-pressed={favoritesOnly}
+              onClick={() => setFavoritesOnly(true)}
+              className={`rounded-lg px-2.5 py-1 transition ${
+                favoritesOnly
+                  ? 'bg-[#ffcc1a] text-black shadow-sm'
+                  : 'text-[var(--secondary)] hover:text-[var(--text)]'
+              }`}
+            >
+              Only
+            </button>
+          </div>
         )}
       </div>
 

@@ -1,12 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   Plus,
   Check,
   Info,
   Trash2,
-  ArrowUp,
-  ArrowDown,
+  GripVertical,
   Pause,
   Play,
   Hourglass,
@@ -37,6 +36,7 @@ export const ActiveWorkoutView: React.FC = () => {
     workouts,
     weightUnit,
     rpeEnabled,
+    hapticsEnabled,
     now,
     restSecondsRemaining,
     restIsPaused,
@@ -72,6 +72,129 @@ export const ActiveWorkoutView: React.FC = () => {
   const [infoExercise, setInfoExercise] = useState<Exercise | null>(null);
   const [confirmDeleteSetId, setConfirmDeleteSetId] = useState<string | null>(null);
   const [openMenuId, setOpenMenuId] = useState<string | null>(null);
+
+  const mainRef = useRef<HTMLElement | null>(null);
+  const cardRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const dragMetaRef = useRef<{
+    fromIndex: number;
+    startY: number;
+    startScrollTop: number;
+    gap: number;
+    cardRects: { id: string; top: number; height: number; mid: number }[];
+    lastTargetIndex: number;
+  } | null>(null);
+  const [dragState, setDragState] = useState<{
+    fromIndex: number;
+    targetIndex: number;
+    offsetY: number;
+    shiftAmount: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!dragState) return;
+    const preventScroll = (e: TouchEvent) => {
+      e.preventDefault();
+    };
+    window.addEventListener('touchmove', preventScroll, { passive: false });
+    return () => window.removeEventListener('touchmove', preventScroll);
+  }, [dragState !== null]);
+
+  const handleDragTouchStart = (e: React.TouchEvent, fromIndex: number) => {
+    if (!activeWorkout || activeWorkout.exercises.length < 2) return;
+    const touch = e.touches[0];
+    if (!touch) return;
+
+    const cardRects = activeWorkout.exercises.map((item) => {
+      const el = cardRefs.current.get(item.id);
+      const rect = el?.getBoundingClientRect();
+      return {
+        id: item.id,
+        top: rect?.top ?? 0,
+        height: rect?.height ?? 0,
+        mid: rect ? rect.top + rect.height / 2 : 0,
+      };
+    });
+
+    const gap =
+      cardRects.length > 1
+        ? Math.max(0, cardRects[1].top - (cardRects[0].top + cardRects[0].height))
+        : 20;
+
+    setOpenMenuId(null);
+    dragMetaRef.current = {
+      fromIndex,
+      startY: touch.clientY,
+      startScrollTop: mainRef.current?.scrollTop ?? 0,
+      gap,
+      cardRects,
+      lastTargetIndex: fromIndex,
+    };
+
+    if (hapticsEnabled && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      navigator.vibrate(10);
+    }
+
+    setDragState({
+      fromIndex,
+      targetIndex: fromIndex,
+      offsetY: 0,
+      shiftAmount: cardRects[fromIndex].height + gap,
+    });
+  };
+
+  const handleDragTouchMove = (e: React.TouchEvent) => {
+    const meta = dragMetaRef.current;
+    const touch = e.touches[0];
+    if (!meta || !touch) return;
+
+    const mainEl = mainRef.current;
+    if (mainEl) {
+      const mainRect = mainEl.getBoundingClientRect();
+      if (touch.clientY < mainRect.top + 72) {
+        mainEl.scrollTop -= 8;
+      } else if (touch.clientY > mainRect.bottom - 72) {
+        mainEl.scrollTop += 8;
+      }
+    }
+
+    const scrollDelta = (mainEl?.scrollTop ?? 0) - meta.startScrollTop;
+    const pointerDelta = touch.clientY - meta.startY;
+    const draggedMid = meta.cardRects[meta.fromIndex].mid + pointerDelta;
+
+    let targetIndex = meta.fromIndex;
+    for (let i = 0; i < meta.cardRects.length; i++) {
+      if (i === meta.fromIndex) continue;
+      const sibMid = meta.cardRects[i].mid - scrollDelta;
+      if (i < meta.fromIndex && draggedMid < sibMid) {
+        targetIndex = Math.min(targetIndex, i);
+      } else if (i > meta.fromIndex && draggedMid > sibMid) {
+        targetIndex = Math.max(targetIndex, i);
+      }
+    }
+
+    if (targetIndex !== meta.lastTargetIndex) {
+      meta.lastTargetIndex = targetIndex;
+      if (hapticsEnabled && typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        navigator.vibrate(8);
+      }
+    }
+
+    setDragState({
+      fromIndex: meta.fromIndex,
+      targetIndex,
+      offsetY: pointerDelta + scrollDelta,
+      shiftAmount: meta.cardRects[meta.fromIndex].height + meta.gap,
+    });
+  };
+
+  const handleDragTouchEnd = () => {
+    const meta = dragMetaRef.current;
+    if (meta && dragState && dragState.targetIndex !== meta.fromIndex) {
+      moveExerciseInActiveWorkout(meta.fromIndex, dragState.targetIndex);
+    }
+    dragMetaRef.current = null;
+    setDragState(null);
+  };
 
   const handleRequestDeleteSet = (workoutExerciseId: string, setId: string, isCompleted: boolean) => {
     if (isCompleted && confirmDeleteSetId !== setId) {
@@ -173,7 +296,7 @@ export const ActiveWorkoutView: React.FC = () => {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+      <main ref={mainRef} className="flex-1 overflow-y-auto px-5 py-5 sm:px-6">
         <div className="mx-auto max-w-2xl">
           <div className="space-y-5 pb-24">
               <input
@@ -209,30 +332,84 @@ export const ActiveWorkoutView: React.FC = () => {
                       ? `-${cardUnit}`
                       : cardUnit;
 
+                const isDragged = dragState?.fromIndex === idx;
+                let siblingShiftY = 0;
+                if (dragState && !isDragged) {
+                  if (
+                    dragState.fromIndex < dragState.targetIndex &&
+                    idx > dragState.fromIndex &&
+                    idx <= dragState.targetIndex
+                  ) {
+                    siblingShiftY = -dragState.shiftAmount;
+                  } else if (
+                    dragState.fromIndex > dragState.targetIndex &&
+                    idx >= dragState.targetIndex &&
+                    idx < dragState.fromIndex
+                  ) {
+                    siblingShiftY = dragState.shiftAmount;
+                  }
+                }
+
                 return (
                   <div
                     key={wEx.id}
-                    className="rounded-2xl border border-[var(--card-border)] bg-[var(--card)] p-5"
+                    ref={(el) => {
+                      if (el) cardRefs.current.set(wEx.id, el);
+                      else cardRefs.current.delete(wEx.id);
+                    }}
+                    style={{
+                      transform: isDragged
+                        ? `translateY(${dragState.offsetY}px) scale(1.01)`
+                        : siblingShiftY !== 0
+                          ? `translateY(${siblingShiftY}px)`
+                          : undefined,
+                    }}
+                    className={`relative rounded-2xl border bg-[var(--card)] p-5 ${
+                      isDragged
+                        ? 'z-30 border-[#ff591f]/70 shadow-2xl'
+                        : dragState
+                          ? 'border-[var(--card-border)] transition-transform duration-150 ease-out'
+                          : 'border-[var(--card-border)]'
+                    }`}
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <h3 className="truncate text-base font-extrabold">
-                            {def?.name ?? 'Exercise'}
-                          </h3>
-                          {def && (
-                            <button
-                              onClick={() => setInfoExercise(def)}
-                              className="text-[#ff591f]"
-                              title="Exercise info"
-                            >
-                              <Info className="h-4 w-4" />
-                            </button>
-                          )}
+                      <div className="flex min-w-0 items-start gap-1.5">
+                        {activeWorkout.exercises.length > 1 && (
+                          <button
+                            type="button"
+                            onTouchStart={(e) => handleDragTouchStart(e, idx)}
+                            onTouchMove={handleDragTouchMove}
+                            onTouchEnd={handleDragTouchEnd}
+                            onTouchCancel={handleDragTouchEnd}
+                            aria-label={`Drag to reorder ${def?.name ?? 'Exercise'}`}
+                            className={`-ml-2 mt-0.5 shrink-0 touch-none rounded-lg p-2 transition ${
+                              isDragged
+                                ? 'bg-[#ff591f]/15 text-[#ff591f]'
+                                : 'text-[var(--secondary)] active:bg-[var(--subtle)] active:text-[var(--text)]'
+                            }`}
+                          >
+                            <GripVertical className="h-4 w-4" />
+                          </button>
+                        )}
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h3 className="truncate text-base font-extrabold">
+                              {def?.name ?? 'Exercise'}
+                            </h3>
+                            {def && (
+                              <button
+                                onClick={() => setInfoExercise(def)}
+                                className="text-[#ff591f]"
+                                title="Exercise info"
+                              >
+                                <Info className="h-4 w-4" />
+                              </button>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-xs text-[var(--secondary)]">
+                            {def?.muscleGroup ?? 'Muscle'} · {def?.equipment ?? 'Equipment'}
+                          </p>
                         </div>
-                        <p className="mt-0.5 text-xs text-[var(--secondary)]">
-                          {def?.muscleGroup ?? 'Muscle'} · {def?.equipment ?? 'Equipment'}
-                        </p>
                       </div>
 
                       <div className="relative flex shrink-0 items-center gap-1.5">
@@ -256,30 +433,6 @@ export const ActiveWorkoutView: React.FC = () => {
 
                         {openMenuId === wEx.id && (
                           <div className="absolute right-0 top-9 z-20 w-40 overflow-hidden rounded-xl border border-[var(--card-border)] bg-[var(--card)] py-1 shadow-xl">
-                            <button
-                              type="button"
-                              disabled={idx === 0}
-                              onClick={() => {
-                                moveExerciseInActiveWorkout(idx, idx - 1);
-                                setOpenMenuId(null);
-                              }}
-                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold hover:bg-[var(--subtle)] disabled:opacity-40"
-                            >
-                              <ArrowUp className="h-3.5 w-3.5 text-[var(--secondary)]" />
-                              <span>Move Up</span>
-                            </button>
-                            <button
-                              type="button"
-                              disabled={idx === activeWorkout.exercises.length - 1}
-                              onClick={() => {
-                                moveExerciseInActiveWorkout(idx, idx + 1);
-                                setOpenMenuId(null);
-                              }}
-                              className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-semibold hover:bg-[var(--subtle)] disabled:opacity-40"
-                            >
-                              <ArrowDown className="h-3.5 w-3.5 text-[var(--secondary)]" />
-                              <span>Move Down</span>
-                            </button>
                             <button
                               type="button"
                               onClick={() => {
