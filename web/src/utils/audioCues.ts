@@ -82,13 +82,19 @@ function getAudioContext(): AudioContext | null {
   return sharedCtx;
 }
 
-/** Resumes the shared AudioContext during a user gesture so later timer cues can play. */
+/** Resumes and primes the shared AudioContext during a user gesture (required for iOS standalone PWAs). */
 export function unlockAudioContext(): void {
   try {
     const ctx = getAudioContext();
-    if (ctx && ctx.state === 'suspended') {
+    if (!ctx) return;
+    if (ctx.state !== 'running') {
       void ctx.resume();
     }
+    const buf = ctx.createBuffer(1, 1, 22050);
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(ctx.destination);
+    src.start(0);
   } catch {
     // Ignore audio context errors on restricted environments
   }
@@ -182,7 +188,7 @@ export function playAudioCue(cue: AudioCueType, options: AudioCueOptions = {}): 
       }
     };
 
-    if (ctx.state === 'suspended') {
+    if (ctx.state !== 'running') {
       void ctx.resume().then(scheduleNotes).catch(() => {});
     } else {
       scheduleNotes();

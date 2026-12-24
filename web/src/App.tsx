@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Dumbbell, History, List, User, ChevronUp } from 'lucide-react';
 import { WorkoutProvider, useWorkoutStore } from './store/WorkoutContext';
+import { unlockAudioContext } from './utils/audioCues';
 import { TrainHomeView } from './components/TrainHomeView';
 import { HistoryView } from './components/HistoryView';
 import { ExerciseLibraryView } from './components/ExerciseLibraryView';
@@ -13,7 +14,18 @@ type Tab = 'workout' | 'history' | 'exercises' | 'profile';
 
 const AppShell: React.FC = () => {
   const [tab, setTab] = useState<Tab>('workout');
-  const { activeWorkout, isMinimized, setIsMinimized, now } = useWorkoutStore();
+  const { activeWorkout, isMinimized, setIsMinimized, now, audioCuesEnabled } = useWorkoutStore();
+
+  useEffect(() => {
+    if (!audioCuesEnabled) return;
+    const handleGesture = () => unlockAudioContext();
+    window.addEventListener('touchstart', handleGesture, { capture: true, passive: true });
+    window.addEventListener('click', handleGesture, { capture: true, passive: true });
+    return () => {
+      window.removeEventListener('touchstart', handleGesture, { capture: true });
+      window.removeEventListener('click', handleGesture, { capture: true });
+    };
+  }, [audioCuesEnabled]);
 
   const progress = activeWorkout ? calculateProgress(activeWorkout) : null;
   const elapsedSec = activeWorkout
